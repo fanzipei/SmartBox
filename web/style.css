@@ -193,11 +193,7 @@ td {padding:10px 12px;border-top:1px solid var(--line);font-size:13px;overflow-w
 .file-context-menu button:hover,.file-context-menu button:focus-visible {background:var(--accent-soft)}
 
 .panel {padding:18px;margin-bottom:13px}
-.settings-layout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
-.settings-layout #settings-form {display:contents}
-.settings-layout .panel {margin:0;min-width:0}
-#reprocess-form label {margin:7px 0}
-#reprocess-form .primary {margin-right:4px}
+
 .empty {padding:24px 14px;text-align:center;color:var(--muted)}
 .empty p:empty,.event small:empty {display:none}
 .empty-icon {font-size:23px;line-height:1.2;color:#6e9c88;margin-bottom:5px}
@@ -259,7 +255,6 @@ dialog dd {margin:0;overflow-wrap:anywhere}
   .file-table td:not(.file-select),.file-table th:not(:first-child) {padding-inline:0 6px}
   .file-row-content {gap:7px}
   .file-preview {flex-basis:47px;height:36px}
-  .settings-layout {grid-template-columns:1fr}
 }
 @media(max-width:530px) {
   .searchbar {flex-wrap:wrap}
@@ -307,8 +302,90 @@ dialog dd {margin:0;overflow-wrap:anywhere}
 
 .provider fieldset { border:0; padding:0; margin:0; min-width:0 }
 .provider small { font-size:12px; color:#387362; background:#edf5f1; border-radius:6px; padding:3px 7px; vertical-align:middle }
-.provider label:not(.switch-label), .vault-setup label { display:grid; gap:6px; margin:14px 0 }
+.vault-setup label { display:grid; gap:6px; margin:14px 0 }
 .vault-setup { width:min(560px,92vw); padding:26px; border:1px solid #dae6df; border-radius:18px }
 .vault-setup::backdrop { background:#0d302d55 }
 .vault-setup [role=alert] { color:#a04236 }
 .vault-setup input { min-width:0; flex:1 }
+
+/* Settings follow the content area rather than the full window width. */
+.settings-layout {max-width:1150px;margin-inline:auto;container:settings / inline-size}
+#settings-form,.settings-tools {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.settings-layout .page-title {margin:0}
+.settings-layout h1 {font-size:25px}
+.settings-layout .title-actions {gap:14px}
+.settings-layout .title-actions button {padding-inline:20px;min-height:37px}
+.settings-layout .panel {min-width:0;margin:0;padding:20px 22px}
+.settings-heading,.model-note,.settings-layout h2,.settings-layout h3,.setting-toggle,.model-test {display:flex;align-items:center;gap:9px}
+.settings-heading,.model-note {justify-content:space-between}
+.settings-layout h2 {font-size:16px}
+.settings-layout h2 svg {color:var(--accent)}
+.settings-layout h3 {font-size:15px}
+.settings-layout label {margin:0}
+.settings-layout input:not([type=checkbox],[type=radio]) {font:13px/20px 'Segoe UI','Microsoft YaHei UI',sans-serif;padding:8px 10px;background:#fbfcfb}
+.settings-layout input:not([type=checkbox],[type=radio]):focus {background:white;border-color:var(--accent);outline:3px solid var(--accent-soft);outline-offset:0}
+.settings-layout .field-row button {min-height:38px}
+.settings-layout .link {padding:3px 0;font-weight:600}
+.vault-options {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:26px;margin-top:12px}
+.intake-option {padding-left:24px;border-left:1px solid var(--line)}
+.intake-option p {margin:5px 0 0 43px}
+.setting-toggle {font-size:13px;color:var(--text);cursor:pointer}
+.setting-toggle input {appearance:none;display:grid;align-items:center;width:34px;height:20px;padding:0 2px;background:#aabbb4;border:0;border-radius:12px;cursor:pointer}
+.setting-toggle input:checked {background:var(--accent)}
+.setting-toggle input::before {content:'';width:16px;height:16px;background:white;border-radius:50%;box-shadow:0 1px 2px #10281e26}
+.setting-toggle input:checked::before {transform:translateX(14px)}
+.settings-tip {color:var(--muted);font-size:12px;margin:7px 0 15px}
+.providers,.settings-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.providers {padding-top:16px;border-top:1px solid var(--line)}
+.provider,.model-fields,.model-names,.model-fields label {min-width:0}
+.main-provider {padding-right:24px}
+.small-provider {padding-left:24px;border-left:1px solid var(--line)}
+.small-provider small {background:#eff2f1;color:#53665f}
+.model-note {margin:6px 0 12px;min-height:26px}
+.model-note p {margin:0}
+.model-test {font-size:12px;font-weight:600;color:var(--accent);padding:3px 0;white-space:nowrap;gap:5px}
+.model-test svg {width:16px}
+.model-test:hover {text-decoration:underline}
+.model-fields,.model-names {display:grid;gap:12px}
+.model-names {grid-template-columns:repeat(2,minmax(0,1fr))}
+.model-fields label {font-weight:550}
+.model-fields input {display:block}
+.providers:has(fieldset[hidden]) {grid-template-columns:minmax(0,1fr)}
+.providers:has(fieldset[hidden]) .main-provider {padding:0}
+.providers:has(fieldset[hidden]) .small-provider {border:0;border-top:1px solid var(--line);padding:16px 0 0;margin-top:16px}
+.providers:has(fieldset[hidden]) .model-fields {grid-template-columns:1.3fr 1fr 1fr}
+.settings-tools {margin-top:16px}
+.index-tools:only-child {grid-column:1/-1}
+.settings-tools .index-tools .primary {background:var(--accent-soft);color:var(--accent-dark);border-color:transparent}
+.settings-tools .index-tools .primary:hover {background:#d5e9df}
+#shortcut-form label {margin:13px 0 5px}
+#shortcut-status {margin:7px 0 0}
+.manual-options {display:flex;align-items:center;gap:7px 16px;flex-wrap:wrap;margin:14px 0}
+.settings-tools .field-row {flex-wrap:wrap}
+@container settings (max-width:890px) {
+  .model-note {min-height:36px}
+  .main-provider {padding-right:15px}
+  .small-provider {padding-left:15px}
+  .vault-options {gap:16px;grid-template-columns:1.1fr 1fr}
+  .intake-option {padding-left:16px}
+  .settings-layout .panel {padding:17px}
+}
+@container settings (max-width:745px) {
+  .vault-options,.providers,.settings-tools {grid-template-columns:minmax(0,1fr)}
+  .intake-option,.small-provider {padding:0;border:0}
+  .main-provider {padding:0}
+  .small-provider {border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+  .model-note {min-height:26px}
+  .providers:has(fieldset[hidden]) .model-fields {grid-template-columns:1fr 1fr}
+  .main-provider .model-fields label:first-child {grid-column:1/-1}
+}
+@container settings (max-width:480px) {
+  .settings-layout h1 {font-size:20px}
+  .settings-layout .panel {padding:14px}
+  .model-names,.providers:has(fieldset[hidden]) .model-fields {grid-template-columns:minmax(0,1fr)}
+  .model-note {align-items:flex-start}
+  .settings-heading,.settings-layout .field-row {flex-wrap:wrap}
+  .settings-layout .field-row input {flex:1 1 120px}
+  #settings-dirty {display:none}
+}
+@media(forced-colors:active){.setting-toggle input {appearance:auto}.setting-toggle input::before {display:none}}

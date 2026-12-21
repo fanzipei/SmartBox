@@ -183,11 +183,11 @@ function renderTags(){content.innerHTML=title('标签管理',workspace?'当前�
 function renderAssistant(){renderSmartBoxAssistant();}
 function shortcutSettings(){
   return window.smartbox?.getShortcut ? `<form id="shortcut-form" class="panel settings-width">
-    <h2>全局快捷键</h2>
+    <h2>${settingsIcon("keys")}全局快捷键</h2>
     <label for="window-shortcut">唤出主界面</label>
     <div class="field-row">
       <input id="window-shortcut" name="shortcut" required maxlength="64" spellcheck="false" placeholder="Ctrl+Shift+Alt+B">
-      <button class="primary">保存快捷键</button>
+      <button class="secondary">保存快捷键</button>
     </div>
     <p class="muted" id="shortcut-status" role="status">用 + 连接按键，例如 Ctrl+Shift+Alt+B。</p>
   </form>` : '';
@@ -228,13 +228,57 @@ document.addEventListener('submit',async event=>{
   }
 });
 
-async function renderSettings(){content.innerHTML=title('设置与连接','虚拟整理保存在软件索引中，原文件保留原位。')+'<div class="panel">正在读取设置…</div>';try{const s=await api('settings');if(view!=='settings')return;content.innerHTML=title('设置与连接','')+`<div class="settings-layout"><form id="settings-form"><div class="panel"><div class="dir-head"><h2>资料文件夹</h2><button type="button" class="secondary" data-directories>管理目录</button></div><label>本地路径<div class="field-row"><input name="vault" value="${esc(s.vault)}" required><button type="button" class="secondary" data-action="choose-folder">选择文件夹</button></div></label><label class="switch-label"><input type="checkbox" name="documents_intake" ${s.documents_intake?'checked':''}>自动整理 Windows「文档」顶层的文件</label><p class="muted">用途明确的文件会移到 SmartBox 的对应目录。</p></div>${providerFields(s)}</form>${shortcutSettings()}<div class="panel settings-width"><h2>索引维护</h2><form id="reprocess-form">
-    <p class="muted">范围 · ${esc(workspace||'全部目录')}</p>
-    <label class="switch-label"><input type="radio" name="manual" value="preserve" checked>保留手动标签</label>
-    <label class="switch-label"><input type="radio" name="manual" value="ignore">无视手动标签，重新生成</label>
-    <button class="primary">重新理解文件</button>
-    <button type="button" class="secondary" data-action="scan">立即扫描 SmartBox</button>
-  </form></div></div>`;void loadShortcut();}catch(e){if(view==='settings')content.innerHTML='<div class="notice">'+esc(e.message)+' <button data-view="settings">重新读取</button></div>';}}
+async function renderSettings() {
+  content.innerHTML=title('设置与连接','')+'<div class="panel">正在读取设置…</div>';
+  try {
+    const s=await api('settings');
+    if(view!=='settings')return;
+    content.innerHTML=`<div class="settings-layout">
+      <form id="settings-form">
+        ${title('设置与连接','','<span class="muted" id="settings-dirty" role="status"></span><button class="primary">保存设置</button>')}
+        <section class="panel vault-panel">
+          <div class="settings-heading">
+            <h2>${settingsIcon('folder')}资料文件夹</h2>
+            <button type="button" class="link" data-directories>管理目录</button>
+          </div>
+          <div class="vault-options">
+            <div class="field-row">
+              <input aria-label="本地路径" name="vault" value="${esc(s.vault)}" title="${esc(s.vault)}" required>
+              <button type="button" class="secondary" data-action="choose-folder">选择文件夹</button>
+            </div>
+            <div class="intake-option">
+              ${settingToggle('documents_intake',s.documents_intake,'自动整理「文档」顶层文件')}
+              <p class="muted">用途明确的文件会移入对应的 SmartBox 目录。</p>
+            </div>
+          </div>
+        </section>
+        ${providerFields(s)}
+      </form>
+      <div class="settings-tools">
+        ${shortcutSettings()}
+        <section class="panel index-tools">
+          <div class="settings-heading"><h2>${settingsIcon('index')}索引维护</h2><span class="muted">${esc(workspace||'全部目录')}</span></div>
+          <form id="reprocess-form">
+            <div class="manual-options">
+              <label class="switch-label"><input type="radio" name="manual" value="preserve" checked>保留手动标签</label>
+              <label class="switch-label"><input type="radio" name="manual" value="ignore">覆盖手动标签</label>
+            </div>
+            <div class="field-row">
+              <button class="primary">重新理解文件</button>
+              <button type="button" class="secondary" data-action="scan">立即扫描</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>`;
+    $('#settings-form').addEventListener('input',()=>{
+      $('#settings-dirty').textContent='有未保存的更改';
+    });
+    void loadShortcut();
+  }catch(e){
+    if(view==='settings')content.innerHTML='<div class="notice">'+esc(e.message)+' <button data-view="settings">重新读取</button></div>';
+  }
+}
 function renderActivity(){content.innerHTML=title('动态与偏好',workspace?'当前工作区 · '+workspace:'')+`<div class="panel"><h2>最近动态</h2>${state.events.map(e=>`<div class="event"><time>${date(e.at)}</time><div><span class="tag">${esc(e.kind)}</span>${esc(e.path)}<small>${esc(e.detail)}</small></div></div>`).join('')||empty('还没有动态')}</div><div class="panel"><h2>人工偏好</h2>${state.feedback.map(f=>`<div class="event"><time>${date(f.at)}</time><div>${esc(f.note||'调整虚拟信息')}<small>${esc(f.project)}</small></div></div>`).join('')||'<p class="muted">编辑文件时可补充偏好。</p>'}</div>`;}
 function render(){sidebar();progress();if((view==='files'))renderFiles();if(view==='workflows')renderWorkflows();if(view==='tags')renderTags();if(view==='assistant')renderAssistant();if(view==='settings')renderSettings();if(view==='activity')renderActivity();}
 let disconnected=false;
@@ -404,7 +448,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,[da
   view='files';focusTag='';fileTags=[t];fileTagMatch='all';
   render();
   return;
-}if(b.dataset.detail){await openDetail(b.dataset.detail);return;}if(b.dataset.edit){$('#detail-dialog').close();openEditor(b.dataset.edit);return;}if(b.dataset.close){$('#'+b.dataset.close).close();return;}if(b.dataset.tagRecommend){await showTagRecommendations(b.dataset.tagRecommend);return;}if(b.dataset.tagDelete){openTagDialog('delete',b.dataset.tagDelete);return;}if(b.dataset.tagRename){openTagDialog('rename',b.dataset.tagRename);return;}if(b.dataset.tagParents){openTagDialog('parents',b.dataset.tagParents);return;}if(!b.dataset.action&&!b.dataset.pin&&!b.dataset.open&&!b.dataset.download)return;b.disabled=true;try{if(b.dataset.pin){const d=find(b.dataset.pin);await api('metadata',{ids:[d.id],pinned:!d.pinned});await refresh();render();}if(b.dataset.open){const result=await window.smartbox.openSource(b.dataset.open);if(result)throw Error(result);}if(b.dataset.download)await download(b.dataset.download);switch(b.dataset.action){case'open-folder':{const r=await window.smartbox.openVault(workspace);if(r)throw Error(r);break;}case'import':importFiles();break;case'clear-search':{resetLibrarySearch();renderFiles();const field=$('#library-search');field.focus();showSearchSuggestions(field);break;}case'semantic-search':await submitLibrarySearch($('#search-form').elements.query.value,true);break;case'clear-selection':selected.clear();render();break;case'batch-tags':$('#batch-count').textContent='对 '+selected.size+' 项设置标签';$('#batch-dialog').showModal();break;case'export-selected':await exportZip([...selected]);break;case'export-view':await exportZip(visibleRows().map(d=>d.id));break;case'choose-folder':{if(!window.smartbox)throw Error('请在电脑端选择文件夹，或输入路径');const p=await window.smartbox.chooseVault();if(p)$('[name=vault]').value=p;break;}case'test-small':case'test-ai':toast('正在测试…');toast((await api('test-ai',{small:b.dataset.action==='test-small'})).answer);break;case'retry':await api('retry',{});toast('已加入重试队列');break;case'scan':await api('scan',{});await refresh();toast(state.scan_error||'扫描完成');break;case'copy-answer':await navigator.clipboard.writeText(lastAnswer);toast('已复制');break;case'reset-name':$('#metadata-form').elements.display_name.value='';break;}}catch(e){toast(e.message);}finally{b.disabled=false;}});
+}if(b.dataset.detail){await openDetail(b.dataset.detail);return;}if(b.dataset.edit){$('#detail-dialog').close();openEditor(b.dataset.edit);return;}if(b.dataset.close){$('#'+b.dataset.close).close();return;}if(b.dataset.tagRecommend){await showTagRecommendations(b.dataset.tagRecommend);return;}if(b.dataset.tagDelete){openTagDialog('delete',b.dataset.tagDelete);return;}if(b.dataset.tagRename){openTagDialog('rename',b.dataset.tagRename);return;}if(b.dataset.tagParents){openTagDialog('parents',b.dataset.tagParents);return;}if(!b.dataset.action&&!b.dataset.pin&&!b.dataset.open&&!b.dataset.download)return;b.disabled=true;try{if(b.dataset.pin){const d=find(b.dataset.pin);await api('metadata',{ids:[d.id],pinned:!d.pinned});await refresh();render();}if(b.dataset.open){const result=await window.smartbox.openSource(b.dataset.open);if(result)throw Error(result);}if(b.dataset.download)await download(b.dataset.download);switch(b.dataset.action){case'open-folder':{const r=await window.smartbox.openVault(workspace);if(r)throw Error(r);break;}case'import':importFiles();break;case'clear-search':{resetLibrarySearch();renderFiles();const field=$('#library-search');field.focus();showSearchSuggestions(field);break;}case'semantic-search':await submitLibrarySearch($('#search-form').elements.query.value,true);break;case'clear-selection':selected.clear();render();break;case'batch-tags':$('#batch-count').textContent='对 '+selected.size+' 项设置标签';$('#batch-dialog').showModal();break;case'export-selected':await exportZip([...selected]);break;case'export-view':await exportZip(visibleRows().map(d=>d.id));break;case'choose-folder':{if(!window.smartbox)throw Error('请在电脑端选择文件夹，或输入路径');const p=await window.smartbox.chooseVault();if(p){const field=$('[name=vault]');field.value=p;field.title=p;field.dispatchEvent(new Event('input',{bubbles:true}));}break;}case'test-small':case'test-ai':toast('正在测试…');toast((await api('test-ai',{small:b.dataset.action==='test-small'})).answer);break;case'retry':await api('retry',{});toast('已加入重试队列');break;case'scan':await api('scan',{});await refresh();toast(state.scan_error||'扫描完成');break;case'copy-answer':await navigator.clipboard.writeText(lastAnswer);toast('已复制');break;case'reset-name':$('#metadata-form').elements.display_name.value='';break;}}catch(e){toast(e.message);}finally{b.disabled=false;}});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.select){el.checked?selected.add(el.dataset.select):selected.delete(el.dataset.select);$('#selection-bar').innerHTML=selectionBar();}if(el.id==='select-visible'){visibleRows().forEach(d=>el.checked?selected.add(d.id):selected.delete(d.id));refreshLibraryList();}if(el.id==='sort-files'){sort=el.value;refreshLibraryList();}});
 document.addEventListener('submit',async e=>{const f=e.target,formId=f.getAttribute('id');if(!['search-form','metadata-form','batch-form','tag-form','create-tag-form','settings-form'].includes(formId))return;e.preventDefault();const button=f.querySelector('.primary');if(button)button.disabled=true;try{const d=Object.fromEntries(new FormData(f));if(formId==='search-form'){await submitLibrarySearch(d.query);return;}if(formId==='metadata-form'){const labels=parseTags(d.hashtags),previous=find(d.id)?.hashtags||[];const added=labels.find(label=>!previous.some(tag=>tag.toLowerCase()===label.toLowerCase()));await api('metadata',{ids:[d.id],display_name:d.display_name,hashtags:labels,pinned:f.elements.pinned.checked,importance:Number(d.importance),note:d.note});$('#metadata-dialog').close();await refresh(false,true,true);toast('虚拟信息已保存');if(added)await showTagRecommendations(added);}if(formId==='batch-form'){const labels=parseTags(d.hashtags);await api('metadata',{ids:[...selected],hashtags:labels,mode:d.mode,note:d.note});$('#batch-dialog').close();await refresh(false,true,true);if(d.mode!=='remove'&&labels.length)await showTagRecommendations(labels[0]);}if(formId==='tag-form'){await api('hashtags',{action:d.action,name:d.name,workspace,...(d.action==='rename'?{target:d.target}:{}),...(d.action==='parents'?{parents:parseTags(d.parents)}:{})});$('#tag-dialog').close();await refresh();render();}if(formId==='create-tag-form'){await api('hashtags',{action:'create',name:d.name,workspace,parents:parseTags(d.parents)});await refresh(false,true,true);await showTagRecommendations(d.name);}if(formId==='settings-form'){d.ai_enabled=f.elements.ai_enabled.checked;d.myllm_enabled=f.elements.myllm_enabled.checked;d.documents_intake=f.elements.documents_intake.checked;if(!d.api_key)delete d.api_key;if(!d.myllm_api_key)delete d.myllm_api_key;
 if(!confirmVault(f.elements.vault.defaultValue,d.vault))return;

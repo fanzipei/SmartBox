@@ -1,36 +1,66 @@
-function providerFields(s) {
-  const row=(prefix,name,caption,value,type='text',extra='')=>
-    `<label>${caption}<input name="${prefix+name}" type="${type}" value="${esc(value||'')}" ${extra}></label>`;
-  const key=(prefix,has)=>row(prefix,'api_key','API Key','', 'password',
-    `autocomplete="new-password" placeholder="${has?'已设置，留空保留':'本机免密接口可留空'}"`);
-  return `<section class="panel provider">
-    <h2>大模型 API <small>必填</small></h2>
-    <p class="muted">使用兼容 OpenAI 的 Chat Completions 接口。未启用小模型时，全部 AI 请求使用此连接。</p>
-    ${row('','base_url','Base URL',s.base_url,'url','required placeholder="https://example.com/v1"')}
-    ${row('','model','模型名称',s.model,'text','required')}
-    ${key('',s.has_api_key)}
-    <label class="switch-label"><input type="checkbox" name="ai_enabled" ${s.ai_enabled?'checked':''}>启用 AI，允许发送选取的文件内容和图片</label>
-    <button type="button" class="secondary" data-action="test-ai">测试已保存的大模型</button>
-  </section>
-  <section class="panel provider">
-    <h2>小模型 <small>可选</small></h2>
-    <label class="switch-label"><input type="checkbox" name="myllm_enabled" ${s.myllm_enabled?'checked':''}>启用小模型（如 MyLLM）</label>
-    <fieldset ${s.myllm_enabled?'':'disabled hidden'}>
-      <p class="muted">优先处理短文本和信息抽取。长文本和复杂问答使用大模型。</p>
-      ${row('myllm_','base_url','Base URL',s.myllm_base_url,'url','required placeholder="http://127.0.0.1:8080/v1"')}
-      ${row('myllm_','model','文本模型',s.myllm_model,'text','required')}
-      ${row('myllm_','visual_model','视觉模型（可选）',s.myllm_visual_model,'text','placeholder="留空则由大模型识图"')}
-      ${key('myllm_',s.has_myllm_key)}
-      <button type="button" class="secondary" data-action="test-small">测试已保存的小模型</button>
-    </fieldset>
-  </section>
-  <div class="actions"><button class="primary">保存设置</button></div>`;
+function settingsIcon(name) {
+  const paths = {
+    folder:'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18',
+    models:'m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+    keys:'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+    index:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+    test:'M2 12h5l3-8 4 16 3-8h5'
+  };
+  return `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
+
+function settingToggle(name,checked,caption){
+  return `<label class="setting-toggle"><input type="checkbox" role="switch" name="${name}" ${checked?'checked':''}><span>${caption}</span></label>`;
+}
+
+function providerFields(s) {
+  const row=(name,caption,value,type='text',extra='')=>
+    `<label>${caption}<input name="${name}" type="${type}" value="${esc(value||'')}" spellcheck="false" ${extra}></label>`;
+  const key=(prefix,has)=>row(prefix+'api_key','API Key','', 'password',
+    `autocomplete="new-password" placeholder="${has?'已设置，留空保留':'本机免密接口可留空'}"`);
+  const test=(action,caption)=>`<button type="button" class="model-test" data-action="${action}" title="测试已保存的${caption}" aria-label="测试已保存的${caption}">${settingsIcon('test')}测试连接</button>`;
+  return `<section class="panel connections-panel">
+    <div class="settings-heading">
+      <h2>${settingsIcon('models')}模型连接</h2>
+      ${settingToggle('ai_enabled',s.ai_enabled,'启用 AI')}
+    </div>
+    <p class="settings-tip">启用后，选取的文本和图片会发送到已配置的模型。请使用兼容 OpenAI 的接口。</p>
+    <div class="providers">
+      <div class="provider main-provider">
+        <div class="settings-heading"><h3>大模型 API <small>必填</small></h3></div>
+        <div class="model-note"><p class="muted">${s.myllm_enabled?'处理长文本、复杂问答和未分配的识图任务。':'处理全部 AI 请求，包括文本分析、问答和识图。'}</p>${test('test-ai','大模型')}</div>
+        <div class="model-fields">
+          ${row('base_url','Base URL',s.base_url,'url','required placeholder="https://example.com/v1"')}
+          ${row('model','模型名称',s.model,'text','required')}
+          ${key('',s.has_api_key)}
+        </div>
+      </div>
+      <div class="provider small-provider">
+        <div class="settings-heading"><h3>小模型 <small>可选</small></h3>${settingToggle('myllm_enabled',s.myllm_enabled,'启用小模型')}</div>
+        <fieldset ${s.myllm_enabled?'':'disabled hidden'}>
+          <div class="model-note"><p class="muted">优先处理短文本和信息抽取。</p>${test('test-small','小模型')}</div>
+          <div class="model-fields">
+            ${row('myllm_base_url','Base URL',s.myllm_base_url,'url','required placeholder="http://127.0.0.1:8080/v1"')}
+            <div class="model-names">
+              ${row('myllm_model','文本模型',s.myllm_model,'text','required')}
+              ${row('myllm_visual_model','视觉模型（可选）',s.myllm_visual_model,'text','placeholder="留空使用大模型"')}
+            </div>
+            ${key('myllm_',s.has_myllm_key)}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  </section>`;
+}
+
 document.addEventListener('change',e=>{
   if(e.target.name!=='myllm_enabled')return;
   const fields=e.target.closest('.provider').querySelector('fieldset');
   fields.hidden=fields.disabled=!e.target.checked;
+  document.querySelector('.main-provider .muted').textContent=e.target.checked?
+    '处理长文本、复杂问答和未分配的识图任务。':'处理全部 AI 请求，包括文本分析、问答和识图。';
 });
+
 function confirmVault(oldPath,newPath) {
   return oldPath===newPath||window.confirm('切换到新目录后会重新扫描。原目录文件不会移动或删除。确认切换？');
 }
