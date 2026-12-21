@@ -1,0 +1,59 @@
+import hashlib
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from smartbox import core
+
+
+@unittest.skipUnless(core.engine, 'Native engine not built')
+class EngineTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = core.Store(tmp.name, file_library_only=True)
+        self.addCleanup(self.store.db.close)
+        self.db = Path(tmp.name) / 'index.sqlite3'
+
+    def write(self, name, data):
+        path = self.store.vault / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        os.utime(path, (time.time()-5, time.time()-5))
+        return path
+
+    def test_move(self):
+        for item in ['README/foo', '课件/Readme/x', 'desktop.ini', '~$abc.doc', '文献/a']:
+            self.write(item, b'')
+        body = '指针'.encode()*100000
+        path = self.write('课件/测试.txt', body)
+        self.assertEqual(core.digest(path), hashlib.sha256(body).hexdigest())
+        self.store.scan()
+        self.assertEqual(self.store.scan_error, '')
+        self.assertEqual(core.engine.diff(self.store.vault,self.db), (1,[],[]))
+        row, = self.store.rows()
+        path.rename(path.with_name('改名.txt'))
+        self.store.scan()
+        moved, = self.store.rows()
+        self.assertEqual((moved['id'],moved['path']), (row['id'],'课件/改名.txt'))
+
+    def test_overlapping(self):
+        matcher = core.engine.Matcher([('指针', 2),('指针数组', 4),('数组', 2)])
+        content = '😀'*80 + '指针数组指针'
+        self.assertEqual(matcher.score([(content, 3, 0, 0)]), (24,0,content[35:]))
+
+    def test_public_search(self):
+        self.write('测试.txt', b'abc')
+        self.store.scan()
+        self.store.db.execute("UPDATE files SET text='正文中有指针数组'")
+        self.store.db.commit()
+        def result():
+            return self.store.search('指针',semantic=False,public_only=True)[0][0]
+        native = result()
+        self.assertNotIn('text',native)
+        with patch.object(core,'engine',None):
+            self.assertEqual(native['search_excerpt'],result()['search_excerpt'])
+        with self.assertRaises(OSError):
+            core.engine.Matcher([('指针',1)],self.db).score([('',1,0,0)],(0,native['id'],'changed'))

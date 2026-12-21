@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.tools/
+*.spec
+.venv/
+__pycache__/
+*.pyc
+.smartbox/
+.env
+
+native/target/
+!native/worker.spec
+
+native/engine/target/

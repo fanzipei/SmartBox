@@ -1,0 +1,138 @@
+.material-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 10px 0 15px;
+}
+
+.material-toolbar label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: .86rem;
+}
+
+.material-toolbar select {
+  max-width: min(260px, 70vw);
+  margin: 0;
+}
+
+.material-view-switch {
+  display: flex;
+  gap: 4px;
+}
+
+.material-view-switch button[aria-pressed="true"] {
+  background: #d8eeea;
+  border-color: #8daea6;
+  color: #164e45;
+}
+
+.material-grid-summary {
+  margin: 0 0 8px;
+  font-size: .88rem;
+}
+
+.material-grid-summary label,
+.material-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.material-grid-summary input,
+.material-card-title input {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.material-group h2 {
+  margin: 20px 0 8px;
+  font-size: 1rem;
+}
+
+.material-group h2 small {
+  margin-left: 6px;
+  font-weight: 400;
+  color: #627773;
+}
+
+.material-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+
+.material-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce8e4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.material-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #e9f1ee;
+  color: #4b615d;
+}
+
+.material-thumb:focus-visible {
+  outline-offset: -3px;
+}
+
+.material-thumb img:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #f8faf9;
+  object-fit: contain;
+}
+
+.material-card-body {
+  padding: 10px 11px;
+}
+
+.material-card-title .file-title,
+.material-card-body > small {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.material-card-body > small {
+  margin-top: 4px;
+  color: #536965;
+}
+
+.material-card-actions,
+.material-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  margin-top: 9px;
+}
+
+.material-card-actions button {
+  padding: 3px 0;
+  font-size: .85rem;
+}
+
+.material-more {
+  justify-content: center;
+  margin-top: 16px;
+  font-size: .85rem;
+}

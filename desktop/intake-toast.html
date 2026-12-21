@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>SmartBox 文件归档</title>
+<style>
+*{box-sizing:border-box} body{margin:0;padding:14px 15px;color:#24352f;background:#fbfdfb;font:13px/1.45 'Segoe UI','Microsoft YaHei',sans-serif;border:1px solid #c9d9cf;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between}
+strong{font-size:14px} p{margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{color:#5d7469;min-height:20px}
+button{border:0;background:none;color:#226958;padding:4px 8px;cursor:pointer;font:inherit}
+#undo{background:#e6f2ec;border-radius:5px;font-weight:600} button:disabled{opacity:.5}
+</style>
+<header><strong>SmartBox 已归档文件</strong><button id="close" aria-label="关闭">×</button></header>
+<p id="name"></p>
+<p id="status" role="status"></p>
+<button id="undo">撤销</button>
+<script>
+const nameBox=document.querySelector('#name');
+const status=document.querySelector('#status');
+const undo=document.querySelector('#undo');
+let current=null;
+window.intakeToast.listen(move=>{
+  current=move;
+  nameBox.textContent=move.name;
+  nameBox.title=move.name;
+  status.textContent='已移到 '+move.path.split('/').slice(0,-1).join(' / ');
+  undo.disabled=false;
+});
+document.querySelector('#close').onclick=()=>window.intakeToast.action(current.id,'close');
+undo.onclick=async()=>{
+  const move=current;
+  undo.disabled=true;
+  try{
+    const result=await window.intakeToast.action(move.id,'undo');
+    if(current===move && result?.error){status.textContent=result.error;undo.disabled=false;}
+  }catch{
+    if(current===move){status.textContent='无法撤销，请重试。';undo.disabled=false;}
+  }
+};
+</script>
+</html>
+

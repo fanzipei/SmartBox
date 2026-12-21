@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartBox · 多角度知识空间</title><link rel="icon" href="/smartbox.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/processing-ui.css"><link rel="stylesheet" href="/export-ui.css"><link rel="stylesheet" href="/workflows.css"></head><body><div id="app">
+<aside class="sidebar" aria-label="SmartBox 导航">
+  <div class="brand"><img src="/smartbox.png" class="brand-icon" alt=""><span class="brand-name">SmartBox</span></div>
+  <nav aria-label="主要功能">
+    <button data-view="files" class="active" title="文件" aria-label="文件"><span class="nav-icon nav-files" aria-hidden="true"></span><span class="nav-label">文件</span><b id="nav-count">0</b></button>
+    <button data-view="tags" title="标签管理" aria-label="标签管理"><span class="nav-icon" aria-hidden="true">#</span><span class="nav-label">标签管理</span></button>
+    <button data-view="workflows" title="工作流" aria-label="工作流"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">工作流</span></button>
+    <button data-view="assistant" title="知识助手" aria-label="知识助手"><span class="nav-icon" aria-hidden="true">✧</span><span class="nav-label">知识助手</span></button>
+    <button data-view="activity" title="动态与偏好" aria-label="动态与偏好"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">动态与偏好</span></button>
+  </nav>
+  <div class="aside-label project-label">标签</div>
+  <div id="project-nav"></div>
+  <div class="aside-bottom"><button data-view="settings" title="设置与连接" aria-label="设置与连接"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">设置与连接</span></button></div>
+</aside>
+<main>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <div id="workspace-bar" class="workspace-bar" hidden>
+        <div id="workspace-tabs" class="workspace-tabs" role="group" aria-label="切换工作区"></div>
+        <button class="link" type="button" id="manage-dirs" data-directories>管理目录</button><button id="workspace-help" type="button" class="link" hidden>目录说明</button>
+        <span id="workspace-warning" role="status"></span>
+      </div>
+      <div class="topbar-status">
+        <span id="processing-status" class="processing-status" role="status" hidden></span>
+        <button id="processing-open" type="button" class="secondary"></button>
+      </div>
+    </div>
+  </header>
+  <div id="content" class="frame"></div>
+  <div id="watch-status" role="status"></div>
+</main></div><div id="toast" role="status"></div><datalist id="tag-options"></datalist>
+<dialog id="directory-manager"></dialog><dialog id="workspace-dialog" class="detail-dialog"><h2 id="workspace-title"></h2><p id="workspace-config-status" class="muted"></p><pre id="workspace-readme" class="workspace-readme"></pre><div class="actions"><button class="secondary" data-close="workspace-dialog">关闭</button></div></dialog>
+<dialog id="tag-recommend-dialog" class="detail-dialog"><h2 id="tag-recommend-title"></h2><p id="tag-recommend-status" class="muted" role="status"></p><div id="tag-recommend-files" class="tag-recommend-files"></div><div class="actions"><button type="button" id="tag-recommend-widen" class="link">查找全部目录</button><button type="button" class="secondary" data-close="tag-recommend-dialog">关闭</button><button type="button" id="tag-recommend-apply" class="primary" disabled>给所选文件加标签</button></div></dialog>
+<dialog id="metadata-dialog"><form id="metadata-form"><h2>编辑虚拟信息</h2><p id="metadata-original" class="muted"></p><input name="id" type="hidden"><label>显示名称（导出时使用，留空使用原名）<input name="display_name" maxlength="180"></label><button type="button" class="link" data-action="reset-name">重置为原名</button><label>Hashtag（多个用逗号分隔）<input name="hashtags" placeholder="RoboCup, 获奖证书" list="tag-options"></label><label class="switch-label"><input name="pinned" type="checkbox">置顶，优先显示</label><label>重要程度<select name="importance"><option value="0">普通</option><option value="1">重要</option><option value="2">很重要</option><option value="3">非常重要</option></select></label><label>偏好或说明<textarea name="note" rows="2" placeholder="可补充后续 AI 整理应参考的习惯"></textarea></label><div class="actions"><button type="button" class="secondary" data-close="metadata-dialog">取消</button><button class="primary">保存</button></div></form></dialog>
+<dialog id="batch-dialog"><form id="batch-form"><h2>批量设置 hashtag</h2><p id="batch-count" class="muted"></p><label>操作<select name="mode"><option value="add">添加标签，保留其他标签</option><option value="remove">移除指定标签</option><option value="replace">替换为以下标签</option></select></label><label>Hashtag<input name="hashtags" placeholder="多个标签用逗号分隔" list="tag-options"></label><label>偏好说明<input name="note"></label><div class="actions"><button type="button" class="secondary" data-close="batch-dialog">取消</button><button class="primary">应用到所选内容</button></div></form></dialog>
+<dialog id="tag-dialog"><form id="tag-form"><h2 id="tag-dialog-title"></h2><input name="action" type="hidden"><input name="name" type="hidden"><label id="tag-target-field">新名称 / 合并到<input name="target" list="tag-options" maxlength="40"></label><label id="tag-parents-field">上级 hashtag（可多个，逗号分隔；留空设为顶层）<input name="parents" list="tag-options"></label><p id="tag-delete-note" class="notice">将从文件移除此标签；下级标签及原始文件均保留。AI 不会自动重新创建已删除标签。</p><div class="actions"><button type="button" class="secondary" data-close="tag-dialog">取消</button><button class="primary">确认</button></div></form></dialog>
+<dialog id="detail-dialog" class="detail-dialog"><div id="detail-body"></div><div class="actions"><button class="secondary" data-close="detail-dialog">关闭</button></div></dialog><script src="/assistant-ui.js"></script><script src="/processing-ui.js"></script><script src="/file-previews.js"></script><script src="/search-ui.js"></script><script src="/search-suggestions.js"></script><script src="/file-filters.js"></script><script src="/file-interactions.js"></script><script src="/export-ui.js"></script><script src="/workflows.js"></script><script src="/directories.js"></script><script src="/connections.js"></script><script src="/app.js"></script></body></html>

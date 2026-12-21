@@ -1,0 +1,25 @@
+[package]
+name = "smartbox-native"
+version = "0.6.0"
+edition = "2024"
+
+[dependencies]
+tempfile = '3'
+tao = "0.34"
+wry = { version="0.53", default-features=false }
+tray-icon = "0.21"
+global-hotkey = "0.7"
+notify = "8"
+rfd = "0.15"
+trash = "5"
+serde_json = "1"
+ureq = { version="3", default-features=false }
+url = "2"
+getrandom = "0.3"
+windows-sys = { version="0.61", features=["Win32_System_JobObjects","Win32_Foundation","Win32_Security","Win32_System_Threading","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_System_Com"] }
+[build-dependencies]
+winresource = "0.1"
+[profile.release]
+strip=true
+opt-level="s"
+
