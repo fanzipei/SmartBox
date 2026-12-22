@@ -225,6 +225,35 @@ fn documents() -> Result<PathBuf> {
 fn documents() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?).join("Documents"))
 }
+#[cfg(target_os = "macos")]
+fn mac_menu() -> Result<Menu> {
+    use tray_icon::menu::{PredefinedMenuItem as Item, Submenu};
+    let root = Menu::new();
+    let app = Submenu::new("SmartBox", true);
+    app.append_items(&[
+        &Item::hide(Some("隐藏 SmartBox")),
+        &Item::separator(),
+        &Item::quit(Some("退出 SmartBox")),
+    ])?;
+    let edit = Submenu::new("编辑", true);
+    edit.append_items(&[
+        &Item::undo(Some("撤销")),
+        &Item::redo(Some("重做")),
+        &Item::separator(),
+        &Item::cut(Some("剪切")),
+        &Item::copy(Some("复制")),
+        &Item::paste(Some("粘贴")),
+        &Item::select_all(Some("全选")),
+    ])?;
+    let window = Submenu::new("窗口", true);
+    window.append_items(&[
+        &Item::minimize(Some("最小化")),
+        &Item::close_window(Some("关闭窗口")),
+    ])?;
+    root.append_items(&[&app, &edit, &window])?;
+    root.init_for_nsapp();
+    Ok(root)
+}
 fn main() {
     if let Err(e) = run() {
         message(&e.to_string())
@@ -282,12 +311,15 @@ fn run() -> Result<()> {
         36,
         36,
     )?;
-    let tray = TrayIconBuilder::new()
+    let builder = TrayIconBuilder::new()
         .with_tooltip("SmartBox")
         .with_icon(menu_icon)
         .with_menu(Box::new(menu))
-        .with_menu_on_left_click(cfg!(target_os = "macos"))
-        .build()?;
+        .with_menu_on_left_click(cfg!(target_os = "macos"));
+    #[cfg(windows)]
+    let tray = builder.build()?;
+    #[cfg(target_os = "macos")]
+    let (mut pending_tray, mut tray, mut menubar) = (Some(builder), None, None);
     let p = proxy.clone();
     TrayIconEvent::set_event_handler(Some(move |e| {
         if matches!(
@@ -337,6 +369,21 @@ fn run() -> Result<()> {
     let smoke = std::env::var_os("SMARTBOX_SMOKE").is_some()
         && std::env::var_os("SMARTBOX_DATA_DIR").is_some();
     event_loop.run(move |event, target, flow| {
+        #[cfg(target_os="macos")]
+        if matches!(&event,Event::NewEvents(tao::event::StartCause::Init)){
+            if let Some(builder)=pending_tray.take(){
+                match builder.build(){
+                    Ok(icon)=>tray=Some(icon),
+                    Err(err)=>message(&err.to_string())
+                }
+                match mac_menu(){
+                    Ok(menu)=>menubar=Some(menu),
+                    Err(err)=>message(&err.to_string())
+                }
+            }
+        }
+        #[cfg(target_os="macos")]
+        let _menu=&menubar;
         let _keep = (&lock, &tray, &show, &quit);
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(700));
         match event {

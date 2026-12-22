@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run on a native Apple Silicon or Intel Mac with Python deps installed.
 set -euo pipefail
+set -x
 cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export PYO3_PYTHON="$(command -v python)"

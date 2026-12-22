@@ -5,7 +5,7 @@ openpyxl>=3.1,<4
 xlrd>=2,<3
 Pillow>=11,<13
 pdfplumber>=0.11,<0.12
-av>=16,<18
+av==17.1.0
 pyinstaller>=6.15,<7
 keyring>=25,<27
 cryptography>=44
