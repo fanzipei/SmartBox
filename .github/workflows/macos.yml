@@ -1,6 +1,11 @@
 name: Build macOS
 on:
   workflow_dispatch:
+    inputs:
+      apple_only:
+        description: Build Apple Silicon only on macOS 26
+        type: boolean
+        default: false
   push:
     branches: [macos-release]
 permissions:
@@ -13,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-latest, macos-15-intel]
+        runner: ${{ fromJSON(inputs.apple_only && '["macos-26"]' || '["macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
@@ -44,6 +49,20 @@ jobs:
           python -m pip install --retries 2 --only-binary=:all: -r native/macos/requirements.txt
       - name: Build, sign and test SmartBox
         run: bash native/package-macos.sh
+      - name: Verify a copy installed from the disk image
+        run: |
+          set -euo pipefail
+          image=(dist/SmartBox-*.dmg)
+          mount=$(mktemp -d)
+          install_dir=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${image[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          test "$(readlink "$mount/Applications")" = /Applications
+          ditto "$mount/SmartBox.app" "$install_dir/SmartBox.app"
+          hdiutil detach "$mount"
+          trap - EXIT
+          codesign --verify --deep --strict "$install_dir/SmartBox.app"
+          python -B tools/test_mac_launch.py "$install_dir/SmartBox.app"
       - uses: actions/upload-artifact@v4
         with:
           name: SmartBox-${{ runner.arch }}
