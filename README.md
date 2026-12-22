@@ -1,18 +1,30 @@
 # SmartBox
 
-SmartBox 是一个常驻 Windows 托盘的文件整理和检索工具。选择一个本地文件夹后，可以用文件正文、标签、图片文字和 AI 摘要查找文件，也可以把一批材料中的固定字段整理成表格。
+SmartBox 是一个常驻 Windows 托盘或 macOS 菜单栏的文件整理和检索工具。选择一个本地文件夹后，可以用文件正文、标签、图片文字和 AI 摘要查找文件，也可以把一批材料中的固定字段整理成表格。
 
-[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
+[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [下载 macOS 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
+
+## 安装
+
+### macOS 14 及以上
+
+1. 在「关于本机」查看芯片。在 [Mac 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) 选择 Apple 芯片用的 `arm64` 或 Intel 用的 `x86_64` 镜像，配套的 `.sha256` 文件用于校验。把两个文件放在同一目录，进入该目录运行 `shasum -a 256 -c 文件名.dmg.sha256`。
+2. 打开 DMG，将 **SmartBox** 拖到 **Applications**，推出镜像，再从「应用程序」启动。已内置解析器，图片与扫描 PDF 使用系统 Vision 识别。
+3. 测试版仅做了本地签名（ad hoc），未经 Apple Developer ID 签名或公证。若系统拦截，确认下载来源和校验值后可参阅 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。请保留系统安全设置。
+4. 根据需要授权访问所选文件夹。关闭窗口后可从菜单栏或程序坞重新打开。要随登录启动，可自行添加到系统的「登录项」。
+
+### Windows x64
+
+在 Releases 下载 `SmartBox-Setup-1.0.0-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
 
 ## 第一次使用
 
-1. 在 Releases 下载 `SmartBox-Setup-1.0.0-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
-2. 启动后确认默认的「文档」下的 SmartBox 文件夹，或点「浏览」选择其他位置。建议先用少量非敏感文件试用。新安装时不预建分类目录。
-3. 在「设置与连接」填写大模型 API 并保存。勾选「启用 AI」后才允许自动发送文件片段和图片。暂时关闭 AI 时仍可使用本地索引、标签和关键词搜索。
-4. 在「管理目录」添加工作区，写明用途和关键词。例如创建「教学」，填写“存放授课课件、课程讲义和实验指导书”。已有一级子目录也能作为工作区切换。
-5. 将文件放进工作区，查看「处理进度」。第一次索引或处理扫描件可能需要一些时间。关闭窗口后仍在托盘运行，双击托盘图标或按 **Ctrl + Shift + Alt + B** 唤出窗口。快捷键可在设置中更改。
+1. 启动后确认默认的「文档」下的 SmartBox 文件夹，或点「浏览」选择其他位置。建议先用少量非敏感文件试用。新安装时不预建分类目录。
+2. 在「设置与连接」填写大模型 API 并保存。勾选「启用 AI」后才允许自动发送文件片段和图片。暂时关闭 AI 时仍可使用本地索引、标签和关键词搜索。
+3. 在「管理目录」添加工作区，写明用途和关键词。例如创建「教学」，填写“存放授课课件、课程讲义和实验指导书”。已有一级子目录也能作为工作区切换。
+4. 将文件放进工作区，查看「处理进度」。第一次索引或处理扫描件可能需要一些时间。关闭窗口后仍在后台运行。按 **Ctrl + Shift + Alt + B** 唤出窗口（Mac 上 Alt 为 Option）。快捷键可在设置中更改。
 
-升级前请在系统托盘退出旧版。安装程序为当前用户创建桌面快捷方式和登录启动项。
+升级前请先退出旧版。Windows 安装程序为当前用户创建桌面快捷方式和登录启动项。
 
 ## 连接设置
 
@@ -26,7 +38,7 @@ SmartBox 是一个常驻 Windows 托盘的文件整理和检索工具。选择�
 
 - 先保存，再分别点击测试连接。测试发送简短文本，无法验证模型的识图能力。
 - 本机免密服务可以填写 `http://127.0.0.1:8080/v1` 并留空密钥。远程服务请使用 HTTPS。更换服务地址时需重新输入密钥，避免将旧密钥发送给新服务。
-- 软件不预置个人模型地址或 API Key。Windows 版使用当前用户的 DPAPI 保护已保存的密钥。请勿把密钥写进目录说明、截图或公开仓库。
+- 软件不预置个人模型地址或 API Key。Windows 版使用当前用户的 DPAPI 保护已保存的密钥。macOS 版将加密 API Key 的密钥保存在登录钥匙串中。请勿把密钥写进目录说明、截图或公开仓库。
 
 ## 常用功能
 
@@ -41,10 +53,23 @@ SmartBox 是一个常驻 Windows 托盘的文件整理和检索工具。选择�
 - 标签和虚拟名称不会改动原文件。**自动归档会移动文件**。按目录规则归档根目录的文件时，或启用「自动整理 Windows 文档顶层的文件」后，请注意右下角的移动通知和撤销按钮。文档顶层整理默认关闭。
 - 工作区的 `README/` 存放目录描述、`config.json` 及 `tags.md`、`search.md`、`ask.md` 等规则，不作为资料索引。系统文件、临时文件和旧的顶层「文献」目录也会跳过。
 - 文件夹断开时会暂停处理，提示重连或改选目录。也可在「设置与连接」修改路径。切换目录不会搬移旧目录中的文件。原有索引和部分配置会留在本机，切换工作区不提供用户间的安全隔离。
-- 本地数据保存在 `%APPDATA%\SmartBox`。索引可能含有正文、识别文本和工作流结果，请保护该目录。备份时先从托盘退出，再分别备份资料和应用数据。
+- Windows 本地数据保存在 `%APPDATA%\SmartBox`，macOS 保存在 `~/Library/Application Support/SmartBox`。索引可能含有正文、识别文本和工作流结果，请保护该目录。备份时先从托盘退出，再分别备份资料和应用数据。
 - 使用外部模型时，选取的文本、文件名、图像或问题可能发送到所配置的服务。请确认服务的数据处理方式和文件的使用权限。关闭 AI 可停止新的自动模型分析。
 
 ## 从源码构建
+
+### macOS
+
+在目标架构的 Mac 上安装 Xcode 命令行工具（含 Swift）、稳定版 Rust 和 Python 3.13。在仓库根目录运行以下命令，脚本完成构建、签名、解析和窗口启动测试后，将 DMG 和校验文件写入 `dist/`。窗口测试需要图形会话。
+
+```bash
+python3.13 -m venv build/mac-env
+source build/mac-env/bin/activate
+python -m pip install -r native/macos/requirements.txt
+bash native/package-macos.sh
+```
+
+### Windows
 
 需要 Windows x64、MSVC C++ 构建工具、支持 Rust 2024 edition 的稳定工具链、Python 3.14 x64、WebView2 和 NSIS 3。请将 `makensis.exe` 加入 PATH。在项目根目录运行 PowerShell 命令。
 
@@ -58,7 +83,7 @@ build/.venv/Scripts/python.exe -B -m unittest discover -s tests
 
 输出目录为 `build/rust-package` 和 `dist`。桌面版不再打包旧素材库使用的 TinyCLIP 和 ONNX Runtime。
 
-`native/src` 管理托盘、快捷键、系统监听及 WebView2 窗口。`native/engine` 负责本机 HTTP 传输、公开设置、SQLite、任务调度、增量扫描、文件校验与归档、文件分组、关键词评分、多标签筛选、模型 HTTP 请求、工作流候选与纠正规则、ZIP 和 Excel 导出。桌面版只监听本机回环地址。关闭窗口并完成待处理任务后，处理服务可休眠，文件变化或打开窗口时唤醒。
+`native/src` 管理托盘、快捷键、系统监听及 WebView2 或 WebKit 窗口。`native/engine` 负责本机 HTTP 传输、公开设置、SQLite、任务调度、增量扫描、文件校验与归档、文件分组、关键词评分、多标签筛选、模型 HTTP 请求、工作流候选与纠正规则、ZIP 和 Excel 导出。桌面版只监听本机回环地址。关闭窗口并完成待处理任务后，处理服务可休眠，文件变化或打开窗口时唤醒。
 
 
 ## 1.0 进程与测试
