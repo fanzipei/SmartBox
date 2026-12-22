@@ -49,6 +49,46 @@ class SetupTests(unittest.TestCase):
         s.save_settings({'vault':str(self.vault),'confirm_switch':True})
         self.assertEqual(s.rows()[0]['path'],'test.txt')
 
+    def test_draft_does_not_replace_saved_model_or_borrow_credentials(self):
+        s = self.store
+        s.save_settings({**self.config, 'myllm_enabled':True, 'myllm_model':'mini',
+                         'myllm_base_url':'https://old.invalid/v1', 'myllm_api_key':'small-test'})
+        saved = s.settings()
+        draft = dict(base_url='https://new.invalid/v1', model='mini')
+        with patch.object(s, '_chat',return_value='private mock reply') as send:
+            with self.assertRaises(ValueError):
+                s.test_provider(True, draft)
+            with self.assertRaises(ValueError):
+                s.save_settings({'myllm_base_url':draft['base_url']})
+            send.assert_not_called()
+            for values, key in [({'key_action':'reuse'},'small-test'), ({'api_key':'changed'},'changed')]:
+                result = s.test_provider(True, {**draft, **values})
+                self.assertEqual(send.call_args.args[:3], (draft['base_url'],'mini',key))
+                self.assertEqual(result, {**draft, 'answer':'连接成功'})
+            s.test_provider(False, dict(base_url=s.get('base_url')+'/',model='large'))
+            self.assertEqual(send.call_args.args[2], 'dummy')
+            self.assertEqual(saved, s.settings())
+            self.assertEqual(s.get('myllm_api_key'),'small-test')
+            s.save_settings({'myllm_base_url':draft['base_url'], 'myllm_key_action':'reuse'})
+            s.ai([{'role':'user','content':'test'}])
+            self.assertEqual(send.call_args.args[:3],(draft['base_url'],'mini','small-test'))
+
+    def test_draft_optional_small_model_and_loopback(self):
+        s = self.store
+        s.save_settings(self.config)
+        local = dict(base_url='http://127.0.0.1:9100/v1',model='local')
+        with patch.object(s, '_chat') as send:
+            s.test_provider(True, local)
+            self.assertEqual(send.call_args.args[:3], (local['base_url'],'local',''))
+            self.assertFalse(s.get('myllm_enabled'))
+            s.test_provider(False, {**local,'key_action':'clear'})
+            self.assertEqual(send.call_args.args[2],'')
+            self.assertEqual(s.get('api_key'),'dummy')
+            with self.assertRaises(ValueError):
+                s.test_provider(False, dict(base_url='https://other.invalid',model='large',key_action='clear'))
+            s.save_settings({**local,'key_action':'clear'})
+            self.assertEqual(s.get('api_key'),'')
+
     def test_primary_only_and_optional_vision(self):
         s=self.store
         s.save_settings(self.config)
