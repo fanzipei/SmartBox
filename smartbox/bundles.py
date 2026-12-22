@@ -32,7 +32,12 @@ def read_bundle(store,path,parse):
     def walk(archive,base,depth):
         nonlocal budget
         with zipfile.ZipFile(archive) as package:
-            for member in package.infolist():
+            from .core import engine
+            try:
+                native=engine.Bundle(archive) if engine else None
+            except (ValueError,OSError):
+                native=None
+            for index,member in enumerate(package.infolist()):
                 name=member.filename.replace('\\','/')
                 if member.is_dir() or reserved_path(name) or ignored_file(name.split('/')[-1]) or name.startswith('__MACOSX/'):
                     continue
@@ -48,15 +53,17 @@ def read_bundle(store,path,parse):
                         suffix='.bin'
                     with tempfile.TemporaryDirectory(prefix='sb-zip-') as folder:
                         target=Path(folder)/('member'+suffix)
-                        h=hashlib.sha256()
-                        with package.open(member) as source,target.open('wb') as dest:
-                            while block:=source.read(1024**2):
-                                budget-=len(block)
-                                if budget<0:
-                                    raise ValueError('超出安全解包容量')
-                                h.update(block)
-                                dest.write(block)
-                        key=h.hexdigest()
+                        budget-=member.file_size
+                        key=native.unpack(index,member.filename,member.file_size,member.CRC,target) if native else None
+                        if key is None:
+                            h=hashlib.sha256()
+                            with package.open(member) as source,target.open('xb') as dest:
+                                while block:=source.read(1024**2):
+                                    if dest.tell()+len(block)>member.file_size:
+                                        raise ValueError('超出安全解包容量')
+                                    h.update(block)
+                                    dest.write(block)
+                            key=h.hexdigest()
                         item['hash']=key
                         ref=known.get(key)
                         if suffix=='.zip' and depth<3:

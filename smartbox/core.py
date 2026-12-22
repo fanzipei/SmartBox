@@ -374,7 +374,11 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
     def rows(self, deleted=False, include_text=True, *, stable=False):
         with self.lock:
             columns = '*' if include_text else 'id,path,hash,size,mtime,summary,project,tags,state,error,deleted,revision,updated,manual,parse_state,hashtags,display_name,tag_manual,meta_revision,pinned,importance,access_count,last_access,asset_state,asset_error'
-            return [dict(r) for r in self.db.execute('SELECT ' + columns + ' FROM files' + ('' if deleted else ' WHERE deleted=0') + (' ORDER BY rowid' if stable else ' ORDER BY updated DESC'))]
+            sql = 'SELECT ' + columns + ' FROM files' + ('' if deleted else ' WHERE deleted=0') + (' ORDER BY rowid' if stable else ' ORDER BY updated DESC')
+            if hasattr(self.db,'native'):
+                keys,rows,_,_ = self.db.native.execute(sql,())
+                return [dict(zip(keys,row)) for row in rows]
+            return [dict(r) for r in self.db.execute(sql)]
 
     def retire_material_library(self):
         """Delete generated assets and their indexes from the active data directory."""

@@ -6,7 +6,7 @@ SmartBox 是一个常驻 Windows 托盘的文件整理和检索工具。选择�
 
 ## 第一次使用
 
-1. 在 Releases 下载 `SmartBox-Setup-0.8.0-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
+1. 在 Releases 下载 `SmartBox-Setup-0.9.0-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
 2. 启动后确认默认的「文档」下的 SmartBox 文件夹，或点「浏览」选择其他位置。建议先用少量非敏感文件试用。新安装时不预建分类目录。
 3. 在「设置与连接」填写大模型 API 并保存。勾选「启用 AI」后才允许自动发送文件片段和图片。暂时关闭 AI 时仍可使用本地索引、标签和关键词搜索。
 4. 在「管理目录」添加工作区，写明用途和关键词。例如创建「教学」，填写“存放授课课件、课程讲义和实验指导书”。已有一级子目录也能作为工作区切换。
@@ -50,13 +50,12 @@ SmartBox 是一个常驻 Windows 托盘的文件整理和检索工具。选择�
 
 ```powershell
 py -3.14 -m venv build/.venv
-build/.venv/Scripts/python.exe -m pip install -r requirements-dev.txt pyinstaller onnx tokenizers numpy
-build/.venv/Scripts/python.exe -m tools.prepare_vision
+build/.venv/Scripts/python.exe -m pip install -r requirements-dev.txt pyinstaller
 .\native\package.ps1
 $env:PYTHONPATH = "$PWD\build\engine"
 build/.venv/Scripts/python.exe -B -m unittest discover -s tests
 ```
 
-视觉资源准备脚本会下载 TinyCLIP 模型，并生成本地运行资源。输出目录为 `build/rust-package` 和 `dist`。模型来源见 [prepare_vision.py](tools/prepare_vision.py)，分发包附带 TinyCLIP 许可文件。
+输出目录为 `build/rust-package` 和 `dist`。桌面版不再打包旧素材库使用的 TinyCLIP 和 ONNX Runtime。
 
 `native/src` 管理托盘、快捷键、系统监听及 WebView2 窗口。`native/engine` 负责本机 HTTP 传输、SQLite、任务调度、增量扫描、文件校验、关键词评分和工作流候选筛选。`smartbox` 保留 Python 的文档解析、模型调用、业务接口和字段抽取。桌面版只监听本机回环地址。关闭窗口并完成待处理任务后，处理服务可休眠，文件变化或打开窗口时唤醒。

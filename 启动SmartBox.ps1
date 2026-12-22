@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $installed = Join-Path $env:LOCALAPPDATA 'Programs\SmartBoxNative\SmartBox.exe'
-$staged = Join-Path $PSScriptRoot 'dist\SmartBox-0.8.0\SmartBox.exe'
+$staged = Join-Path $PSScriptRoot 'dist\SmartBox-0.9.0\SmartBox.exe'
 if (Test-Path -LiteralPath $installed) {
     Start-Process -FilePath $installed -ArgumentList '--show' -WindowStyle Hidden
 } elseif (Test-Path -LiteralPath $staged) {

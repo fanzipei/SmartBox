@@ -500,6 +500,10 @@ class OrganizationMixin:
         entries = self._export_plan(ids, hashtag, asset_ids)
         if plan_token is not None and plan_token != self._export_plan_token(entries):
             raise ValueError('打包清单已变化，请重新预览后再保存。')
+        from .core import engine
+        if engine and isinstance(target,(str,Path)) and not Path(target).exists():
+            engine.pack(Path(target).absolute(),[(e['source'],e['name'],e['hash']) for e in entries])
+            return len(entries)
         with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as archive:
             for entry in entries:
                 checksum = hashlib.sha256()

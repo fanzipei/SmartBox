@@ -118,3 +118,22 @@ class EngineTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 t.join()
+
+    def test_native_exports_and_corrections(self):
+        from smartbox.workflows import apply_feedback
+        rows=[dict(values={'姓名':'甲、乙','年份':'2022'},manual={'年份':'2024'})]
+        apply_feedback(rows,[dict(field='姓名',before='甲',after='乙',entity=True),
+                             dict(field='姓名',before='乙',after='丙',entity=True),
+                             dict(field='年份',before='2022',after='2023')])
+        self.assertEqual(rows[0]['values'],{'姓名':'乙、丙','年份':'2024'})
+        self.assertEqual(rows[0]['automatic']['年份'],'2023')
+        self.assertEqual(rows[0]['raw']['年份'],'2022')
+        path=self.write('source.txt',b'source')
+        target=path.with_suffix('.zip')
+        with self.assertRaises(ValueError):
+            core.engine.pack(target,[(path,'source.txt','stale')])
+        self.assertFalse(target.exists())
+        target.write_bytes(b'prior')
+        with self.assertRaises(ValueError):
+            core.engine.pack(target,[(path,'source.txt',core.digest(path))])
+        self.assertEqual(target.read_bytes(),b'prior')

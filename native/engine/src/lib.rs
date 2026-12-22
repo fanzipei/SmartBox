@@ -1,6 +1,7 @@
 //! SmartBox index, job scheduling, filesystem and search.
 #![forbid(unsafe_code)]
 mod operations;
+mod exports;
 mod library;
 mod database;
 mod files;
@@ -306,6 +307,10 @@ fn smartbox_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(operations::endpoint, module)?)?;
     module.add_function(wrap_pyfunction!(operations::chat, module)?)?;
     module.add_function(wrap_pyfunction!(operations::relocate, module)?)?;
+    module.add_function(wrap_pyfunction!(exports::xlsx, module)?)?;
+    module.add_function(wrap_pyfunction!(exports::corrections, module)?)?;
+    module.add_function(wrap_pyfunction!(exports::pack, module)?)?;
+    module.add_class::<exports::Bundle>()?;
     module.add_class::<Matcher>()?;
     module.add_class::<http::Server>()?;
     module.add_function(wrap_pyfunction!(files::import_bytes, module)?)?;

@@ -19,7 +19,6 @@ if(!$InstallerOnly){
     if($LASTEXITCODE){throw "Worker build failed"}
     Copy-Item native/target/release/smartbox-native.exe build/rust-package/SmartBox.exe -Force
     Copy-Item desktop/smartbox.ico build/rust-package -Force
-    Copy-Item build/vision/runtime build/rust-package/worker/vision -Recurse
 }
 $pkg=(Resolve-Path build/rust-package).Path
 $remove=foreach($item in Get-ChildItem $pkg -Recurse -Force|Sort-Object FullName -Descending){
@@ -34,6 +33,6 @@ if(!$tool){throw "NSIS not installed"}
 New-Item -ItemType Directory dist -Force|Out-Null
 & $tool /INPUTCHARSET UTF8 native/setup.nsi
 if($LASTEXITCODE){throw "Installer failed"}
-$name='SmartBox-Setup-0.8.0-x64.exe'
+$name='SmartBox-Setup-0.9.0-x64.exe'
 "$((Get-FileHash "dist/$name").Hash)  $name"|Set-Content "dist/$name.sha256" -Encoding ascii
 

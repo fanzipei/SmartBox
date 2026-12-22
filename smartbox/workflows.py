@@ -91,7 +91,31 @@ def extract(store, doc, fields, guidance="", formats=None):
     return extract_evidence(store,doc,fields,values,guidance,formats)
 
 
+def native_sheets(flow):
+    fields = flow['fields']
+    if not patents.enabled(flow):
+        rows = [['来源文件', *fields]]
+        for row in flow['rows']:
+            rows.append([row['name'], *(row['values'][k] for k in fields)])
+        return [('信息表',[40]+[26]*len(fields),rows)]
+    rows = [[*fields,'来源数','核对提示']]
+    sources = [['专利号','来源文件（相对 SmartBox 目录）','证书页']]
+    for row in flow['rows']:
+        refs = row.get('sources',[])
+        values = row['values']
+        warning = row['error'] or ('待处理' if row['pending'] else '')
+        rows.append([*(values[k] for k in fields),len(refs),warning])
+        for ref in refs or [dict(path=row.get('path',row['name']),page='')]:
+            sources.append([values['专利号'],ref['path'],ref['page']])
+    widths={'专利号':24,'专利名称':42,'发明人':44,'专利类型':15,'申请日':20,'授权日':20}
+    return [('专利列表',[widths.get(k,24) for k in fields]+[11,24],rows),('来源明细',[24,88,14],sources)]
+
+
 def workbook(flow):
+    from .core import engine
+    if engine:
+        raw = engine.xlsx(json.dumps(native_sheets(flow),ensure_ascii=False))
+        return {'data':base64.b64encode(raw).decode()}
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
     if patents.enabled(flow):
@@ -117,6 +141,14 @@ def workbook(flow):
 
 def apply_feedback(records, rules):
     # Evaluate against the original extraction once, never chain replacements.
+    from .core import engine
+    if engine:
+        changes=[(r['field'],r['before'],r['after'],bool(r.get('entity'))) for r in rules]
+        automatic=engine.corrections(changes,[r['values'] for r in records])
+        for record,auto in zip(records,automatic):
+            manual=record.get('manual',{})
+            record.update(raw=record['values'].copy(),automatic=auto,manual=manual,values={**auto,**manual})
+        return
     lookup={(r['field'],r['before']):r['after'] for r in rules if not r.get('entity')}
     for record in records:
         raw=record['values'].copy()

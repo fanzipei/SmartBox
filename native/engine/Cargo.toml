@@ -1,12 +1,14 @@
 [package]
 name="smartbox_engine"
 edition="2024"
-version="0.8.0"
+version="0.9.0"
 
 [lib]
 crate-type = ["cdylib","rlib"]
 
 [dependencies]
+zip={version="7.4",default-features=false,features=["deflate"]}
+rust_xlsxwriter="0.92"
 ureq={version="3",features=["native-tls"],default-features=false}
 url="2"
 httparse="1"
