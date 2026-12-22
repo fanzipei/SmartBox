@@ -90,6 +90,19 @@ def page_reading(readings):
 
 
 def ocr_images(paths, *, document=False):
+    if paths and sys.platform == 'linux':
+        # System Tesseract must not load the frozen Python worker's libraries.
+        env = dict(os.environ, OMP_THREAD_LIMIT='2')
+        env.pop('LD_LIBRARY_PATH', None)
+        results = {}
+        for path in paths:
+            try:
+                run = subprocess.run(['/usr/bin/tesseract', str(path), 'stdout', '-l', 'chi_sim+eng'],
+                                     env=env, capture_output=True, check=True, timeout=25)
+                results[str(path)] = run.stdout.decode('utf8', 'replace').strip()[:8000 if document else 3000]
+            except (OSError, subprocess.SubprocessError):
+                continue
+        return results
     if paths and sys.platform == 'darwin':
         helper=Path(sys.executable).with_name('smartbox-ocr') if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[1]/'build/rust-package/worker/smartbox-ocr'
         try:

@@ -29,9 +29,20 @@ jobs:
             native/engine/target
           key: ubuntu-24-${{ hashFiles('native/**/Cargo.lock') }}-${{ github.sha }}
           restore-keys: ubuntu-24-${{ hashFiles('native/**/Cargo.lock') }}-
-      - name: Build desktop and index engine
+      - name: Build Ubuntu 24.04 amd64 package
         run: |
-          python -m pip install --only-binary=:all: -r native/macos/requirements.txt
-          python -c 'from PIL import Image; open("desktop/menubar.rgba","wb").write(Image.open("web/smartbox.png").convert("RGBA").resize((36,36)).tobytes())'
-          cargo build --locked --release --manifest-path native/Cargo.toml
-          cargo build --locked --release --manifest-path native/engine/Cargo.toml
+          python -m pip install --only-binary=:all: -r native/ubuntu/requirements.txt
+          bash native/package-ubuntu.sh
+      - name: Install and verify in a temporary desktop session
+        run: |
+          sudo apt-get install -y --no-install-recommends ./dist/smartbox_*_amd64.deb
+          dpkg --verify smartbox
+          xvfb-run -a dbus-run-session -- bash tools/test_ubuntu_install.sh
+          sudo apt-get remove -y smartbox
+          test ! -e /usr/bin/smartbox
+          test ! -e /opt/smartbox/smartbox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartBox-Ubuntu-amd64
+          path: dist/smartbox_*.deb*
+          if-no-files-found: error

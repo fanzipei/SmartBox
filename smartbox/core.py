@@ -73,7 +73,7 @@ def digest(path):
 
 
 def parser_command(path, output):
-    prefix = [str(Path(sys.executable).with_name('smartbox-parser.exe'))] if getattr(sys, 'frozen', False) else [sys.executable, '-m', 'smartbox.parser']
+    prefix = [str(Path(sys.executable).with_name('smartbox-parser.exe' if os.name=='nt' else 'smartbox-parser'))] if getattr(sys, 'frozen', False) else [sys.executable, '-m', 'smartbox.parser']
     return prefix + ['--extract-file', str(path), '--extract-output', str(output)]
 
 
@@ -87,7 +87,7 @@ def bounded_extract(path, timeout=None):
         except OSError:
             return '', '解析失败：文件不可读'
     if timeout is None:
-        timeout = 135 if path.suffix.lower()=='.pdf' else (75 if sys.platform=='darwin' and path.suffix.lower() in IMAGE_FORMATS else 30)
+        timeout = 135 if path.suffix.lower()=='.pdf' else (75 if sys.platform in ('darwin','linux') and path.suffix.lower() in IMAGE_FORMATS else 30)
     if engine and getattr(sys,'frozen',False):
         try:
             data=json.loads(engine.parse_document(path.absolute(),int(timeout),None))

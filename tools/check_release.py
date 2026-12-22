@@ -24,7 +24,7 @@ def run(folder):
     doc.save(vault/'02测试.docx')
     (vault/'03文本.txt').write_text('UTF8 文件',encoding='utf8')
     image=Image.new('RGB',(1000,220),'white')
-    ImageDraw.Draw(image).text((40,60),'SMARTBOX 2026',fill='black',font=ImageFont.truetype('arial.ttf' if os.name=='nt' else '/System/Library/Fonts/Helvetica.ttc',80))
+    ImageDraw.Draw(image).text((40,60),'SMARTBOX 2026',fill='black',font=ImageFont.truetype('arial.ttf' if os.name=='nt' else ('/System/Library/Fonts/Helvetica.ttc' if sys.platform=='darwin' else 'DejaVuSans.ttf'),80))
     picture=vault/'04扫描.png'
     image.save(picture)
     image.save(vault/'05扫描.pdf','PDF',resolution=150)
@@ -59,6 +59,16 @@ def run(folder):
                     return json.loads(res.read())
                 finally:
                     conn.close()
+            if sys.platform=='linux' and os.environ.get('SMARTBOX_TEST_KEYRING'):
+                fake=secrets.token_hex(16)
+                api('settings',dict(model='offline',base_url='http://127.0.0.1:1/v1',api_key=fake,ai_enabled=False))
+                assert api('settings')['has_api_key']
+                with sqlite3.connect((home/'index.sqlite3').as_uri()+'?mode=ro',uri=True) as check:
+                    encrypted=json.loads(check.execute("SELECT value FROM settings WHERE key='api_key'").fetchone()[0])
+                check.close()
+                from smartbox.secrets import unseal
+                assert encrypted.startswith('linux:') and fake not in encrypted and unseal(encrypted)==fake
+                print('PASS Secret Service credential round trip')
             api('runtime',dict(scan=True,watch=True))
             start=time.monotonic()
             while time.monotonic()-start<100:

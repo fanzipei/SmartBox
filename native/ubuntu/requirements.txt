@@ -1,0 +1,12 @@
+pypdf[crypto]>=5,<7
+python-docx>=1.1,<2
+olefile>=0.47,<1
+openpyxl>=3.1,<4
+xlrd>=2,<3
+Pillow>=11,<13
+pdfplumber>=0.11,<0.12
+av==17.1.0
+pyinstaller>=6.15,<7
+keyring>=25,<27
+cryptography>=44
+secretstorage>=3.3,<4

@@ -12,6 +12,7 @@ from .source_locations import LocatedText
 
 
 WINDOWS = os.name == 'nt'
+LOCAL_OCR = WINDOWS or sys.platform in ('linux','darwin')
 
 
 def has_page_image(page):
@@ -96,7 +97,7 @@ def read_pdf(path, limit):
                         if sum(c.isalnum() for c in alternate) > sum(c.isalnum() for c in text):
                             text = alternate
                         native_chars = sum(c.isalnum() for c in text)
-                        if (WINDOWS or sys.platform=="darwin") and native_chars < 50 and (has_page_image(visual) or (number <= 3 and native_chars < 12)):
+                        if LOCAL_OCR and native_chars < 50 and (has_page_image(visual) or (number <= 3 and native_chars < 12)):
                             if folder is None:
                                 folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='smartbox-ocr-')))
                             target = folder / f'page-{number}.png'
@@ -126,7 +127,7 @@ def read_pdf(path, limit):
 def read_image(path, limit):
     from PIL import Image, ImageOps
     located = LocatedText(limit)
-    if not WINDOWS and sys.platform!="darwin":
+    if not LOCAL_OCR:
         return located.result('当前系统未提供本地图片 OCR')
     with tempfile.TemporaryDirectory(prefix='smartbox-ocr-') as temp:
         target = Path(temp)/'image.png'

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SmartBox
+Comment=Organize and search local documents
+Comment[zh_CN]=智能整理和检索本地文件
+Exec=smartbox
+Icon=smartbox
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=SmartBox
