@@ -389,3 +389,35 @@ dialog dd {margin:0;overflow-wrap:anywhere}
   #settings-dirty {display:none}
 }
 @media(forced-colors:active){.setting-toggle input {appearance:auto}.setting-toggle input::before {display:none}}
+
+/* Knowledge assistant. Source excerpts retain their original whitespace. */
+.answer-markdown {margin:16px 0 20px;min-width:0;line-height:1.8;overflow-wrap:anywhere}
+.answer-markdown > :first-child {margin-top:0}
+.answer-markdown > :last-child {margin-bottom:0}
+.answer-markdown :is(h1,h2,h3,h4,h5,h6) {font-size:15px;font-weight:680;line-height:1.5;margin:20px 0 8px;color:var(--accent-dark)}
+.answer-markdown :is(h1,h2) {font-size:17px}
+.answer-markdown p {margin:8px 0 12px}
+.answer-markdown :is(ul,ol) {margin:6px 0 12px;padding-left:1.6em}
+.answer-markdown li {margin:4px 0}
+.answer-markdown li::marker {color:var(--accent);font-weight:600}
+.answer-markdown blockquote {margin:12px 0;padding:4px 14px;border-left:3px solid #86b7a9;background:var(--surface-soft);color:var(--muted)}
+.answer-markdown hr {border:0;border-top:1px solid var(--edge);margin:20px 0}
+.answer-markdown code {font: .93em/1.65 Consolas,monospace;background:var(--surface-soft);border-radius:4px;padding:2px 4px}
+.answer-markdown pre {overflow:auto;background:var(--surface-soft);padding:12px 15px;border:1px solid var(--line);border-radius:8px}
+.answer-markdown pre code {padding:0}
+.answer-grid {max-width:100%;overflow-x:auto;border:1px solid var(--edge);border-radius:10px;margin:12px 0 20px}
+.answer-grid:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.answer-grid table {width:100%;font-variant-numeric:tabular-nums}
+.answer-grid :is(th,td) {padding:10px 14px;font-size:14px;line-height:1.65;vertical-align:top;min-width:6em;text-align:left}
+.answer-grid th {background:#eaf3ef;color:var(--accent-dark);white-space:normal;word-break:keep-all}
+.answer-grid td {color:var(--text);overflow-wrap:anywhere;max-width:42em}
+.answer-grid td:first-child {font-weight:600;min-width:8em}
+.answer-grid .align-center {text-align:center}
+.answer-grid .align-right {text-align:right}
+.answer-grid tbody tr:nth-child(even) {background:#fafcfb}
+.answer-grid tbody tr:hover {background:#f1f7f4}
+.answer-markdown .answer-ref {display:inline-block;margin:1px 2px;padding:1px 6px;white-space:nowrap;border-radius:5px;background:var(--accent-soft);color:var(--accent-dark);font-size:12px;line-height:1.55;font-weight:600;vertical-align:1px}
+.answer-markdown .answer-ref:hover {background:var(--accent);color:white}
+.answer-sources {border-top:1px solid var(--line);padding-top:10px}
+.answer-sources .muted {margin:0 0 6px}
+.answer-sources .source {font-size:13px;padding:4px 0}

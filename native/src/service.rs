@@ -1,12 +1,14 @@
 use super::*;
 use notify::{RecursiveMode, Watcher};
+#[cfg(windows)]
+use std::os::windows::{io::AsRawHandle, process::CommandExt};
 use std::{
     io::{BufRead, BufReader},
-    os::windows::{io::AsRawHandle, process::CommandExt},
     process::{Child, Command, Stdio},
     sync::mpsc,
     time::SystemTime,
 };
+#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE},
     System::JobObjects::*,
@@ -59,7 +61,9 @@ impl Session {
 
 // Only the worker and its descendants belong to this job. Closing it never
 // affects documents opened by the user through the desktop shell.
+#[cfg(windows)]
 struct Job(HANDLE);
+#[cfg(windows)]
 impl Drop for Job {
     fn drop(&mut self) {
         unsafe {
@@ -67,6 +71,7 @@ impl Drop for Job {
         }
     }
 }
+#[cfg(windows)]
 impl Job {
     fn attach(c: &Child) -> Result<Self> {
         unsafe {
@@ -92,12 +97,35 @@ impl Job {
     }
 }
 
+#[cfg(unix)]
+struct Job;
+#[cfg(unix)]
+impl Job {
+    fn attach(_: &Child) -> Result<Self> {
+        Ok(Self)
+    }
+}
+#[cfg(unix)]
+impl Drop for Worker {
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
 struct Worker {
     child: Child,
     _job: Job,
     session: Session,
 }
 fn start(home: &Path, docs: &Path) -> Result<Worker> {
+    #[cfg(target_os = "macos")]
+    let dir = std::env::current_exe()?
+        .parent()
+        .unwrap()
+        .join("../Resources/worker");
+    #[cfg(windows)]
     let dir = std::env::current_exe()?.parent().unwrap().join("worker");
     let mut entropy = [0u8; 32];
     getrandom::fill(&mut entropy).map_err(|_| "无法创建会话")?;
@@ -105,7 +133,15 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
         .iter()
         .map(|n| format!("{n:02x}"))
         .collect::<String>();
-    let mut child = Command::new(dir.join("smartbox-service.exe"))
+    #[cfg(windows)]
+    let mut command = Command::new(dir.join("smartbox-service.exe"));
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new(dir.join("smartbox-service"));
+    #[cfg(target_os = "macos")]
+    command.env("SMARTBOX_PARENT", std::process::id().to_string());
+    let mut child = command
         .current_dir(&dir)
         .env("SMARTBOX_DESKTOP_KEY", &key)
         .env("PYTHONIOENCODING", "utf-8")
@@ -116,7 +152,6 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
         .arg("--documents-root")
         .arg(docs)
         .args(["--port", "0"])
-        .creation_flags(0x08000000)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
@@ -135,7 +170,10 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
             }
         }
     });
-    let port = rx.recv_timeout(Duration::from_secs(60))?;
+    let port = rx.recv_timeout(Duration::from_secs(60)).inspect_err(|_| {
+        let _ = child.kill();
+        let _ = child.wait();
+    })?;
     Ok(Worker {
         child,
         _job: job,

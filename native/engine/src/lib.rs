@@ -1,12 +1,12 @@
 //! SmartBox index, job scheduling, filesystem and search.
 #![forbid(unsafe_code)]
-mod operations;
-mod exports;
-mod parser;
-mod library;
 mod database;
+mod exports;
 mod files;
 mod http;
+mod library;
+mod operations;
+mod parser;
 mod schedule;
 use aho_corasick::AhoCorasick;
 use pyo3::{
@@ -15,7 +15,17 @@ use pyo3::{
 };
 use rusqlite::{Connection, OpenFlags};
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+#[cfg(windows)]
 use std::os::windows::fs::MetadataExt;
+
+fn linked(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    return meta.file_attributes() & 0x400 != 0;
+    #[cfg(unix)]
+    return meta.is_symlink();
+}
 use std::{
     collections::HashMap,
     fs,
@@ -109,7 +119,7 @@ fn plan(root: &Path, entries: Vec<Entry>) -> io::Result<Plan> {
             let relative = format!("{prefix}{name}");
             if kind.is_dir() {
                 // Never descend into junctions or directory reparse points.
-                if meta.file_attributes() & 0x400 == 0 {
+                if !linked(&meta) {
                     children.push((item.path(), relative + "/"));
                 } else if fs::read_link(item.path()).is_err() {
                     // A cloud placeholder is not necessarily a junction.
@@ -123,7 +133,11 @@ fn plan(root: &Path, entries: Vec<Entry>) -> io::Result<Plan> {
             count += 1;
             let previous = pending.remove(relative.as_str()).map(|i| &entries[i]);
             // FILETIME is 100ns since 1601. Split seconds before converting to f64 like CPython.
+            #[cfg(windows)]
             let t = i128::from(meta.last_write_time()) - 116444736000000000i128;
+            #[cfg(unix)]
+            let mtime = meta.mtime() as f64 + meta.mtime_nsec() as f64 / 1_000_000_000.;
+            #[cfg(windows)]
             let mtime =
                 t.div_euclid(10_000_000) as f64 + t.rem_euclid(10_000_000) as f64 / 10_000_000.;
             if previous.is_some_and(|e| e.len == meta.len() && e.mtime == mtime) {

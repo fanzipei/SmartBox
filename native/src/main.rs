@@ -1,4 +1,6 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
+#[cfg(windows)]
+use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
 mod bridge;
 mod service;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
@@ -16,7 +18,6 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget},
-    platform::windows::{IconExtWindows, WindowBuilderExtWindows},
     window::{Window, WindowBuilder},
 };
 use tray_icon::{
@@ -44,6 +45,7 @@ struct Panel {
     session: Session,
     serial: u64,
 }
+#[cfg(windows)]
 fn icon() -> PathBuf {
     std::env::current_exe()
         .unwrap()
@@ -64,13 +66,17 @@ fn panel(
         } else {
             "SmartBox"
         })
-        .with_window_icon(tao::window::Icon::from_path(icon(), None).ok())
         .with_visible(false);
+    #[cfg(windows)]
+    {
+        wb = wb
+            .with_window_icon(tao::window::Icon::from_path(icon(), None).ok())
+            .with_skip_taskbar(small);
+    }
     if small {
         wb = wb
             .with_decorations(false)
             .with_always_on_top(true)
-            .with_skip_taskbar(true)
             .with_resizable(false)
             .with_focused(false)
             .with_inner_size(LogicalSize::new(338., 151.));
@@ -194,6 +200,7 @@ fn message(text: &str) {
         .set_description(text)
         .show();
 }
+#[cfg(windows)]
 fn documents() -> Result<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
     use windows_sys::Win32::{
@@ -214,6 +221,10 @@ fn documents() -> Result<PathBuf> {
         Ok(s.into())
     }
 }
+#[cfg(target_os = "macos")]
+fn documents() -> Result<PathBuf> {
+    Ok(PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?).join("Documents"))
+}
 fn main() {
     if let Err(e) = run() {
         message(&e.to_string())
@@ -226,6 +237,12 @@ fn run() -> Result<()> {
     } else {
         documents()?
     };
+    #[cfg(target_os = "macos")]
+    let home = test.unwrap_or(
+        PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?)
+            .join("Library/Application Support/SmartBox"),
+    );
+    #[cfg(windows)]
     let home = test
         .unwrap_or(PathBuf::from(std::env::var_os("APPDATA").ok_or("APPDATA")?).join("SmartBox"));
     fs::create_dir_all(&home)?;
@@ -244,9 +261,12 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let _ = fs::remove_file(&signal);
-    let appid = "com.smartbox.desktop\0".encode_utf16().collect::<Vec<_>>();
-    unsafe {
-        windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(appid.as_ptr());
+    #[cfg(windows)]
+    {
+        let appid = "com.smartbox.desktop\0".encode_utf16().collect::<Vec<_>>();
+        unsafe {
+            windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(appid.as_ptr());
+        }
     }
     let event_loop = tao::event_loop::EventLoopBuilder::<Ev>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -254,11 +274,19 @@ fn run() -> Result<()> {
     let show = MenuItem::new("打开 SmartBox", true, None);
     let quit = MenuItem::new("退出 SmartBox", true, None);
     menu.append_items(&[&show, &quit])?;
+    #[cfg(windows)]
+    let menu_icon = tray_icon::Icon::from_path(icon(), None)?;
+    #[cfg(target_os = "macos")]
+    let menu_icon = tray_icon::Icon::from_rgba(
+        include_bytes!("../../desktop/menubar.rgba").to_vec(),
+        36,
+        36,
+    )?;
     let tray = TrayIconBuilder::new()
         .with_tooltip("SmartBox")
-        .with_icon(tray_icon::Icon::from_path(icon(), None)?)
+        .with_icon(menu_icon)
         .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false)
+        .with_menu_on_left_click(cfg!(target_os = "macos"))
         .build()?;
     let p = proxy.clone();
     TrayIconEvent::set_event_handler(Some(move |e| {
@@ -309,6 +337,10 @@ fn run() -> Result<()> {
         let _keep = (&lock, &tray, &show, &quit);
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(700));
         match event {
+            #[cfg(target_os = "macos")]
+            Event::Reopen { .. } => {
+                let _ = proxy.send_event(Ev::Show);
+            }
             Event::UserEvent(Ev::Show) => {
                 visible = true;
                 if let Some(w) = &main {

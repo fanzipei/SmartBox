@@ -3,14 +3,16 @@ use pyo3::{
     exceptions::{PyOSError, PyTimeoutError, PyValueError},
     prelude::*,
 };
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::{
     fs,
     io::Read,
-    os::windows::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
+#[cfg(windows)]
 const NO_WINDOW: u32 = 0x08000000;
 
 #[pyfunction]
@@ -48,7 +50,11 @@ pub fn parse_document(
         return Err(PyValueError::new_err("无效解析请求"));
     }
     py.detach(move || {
-        let exe = std::env::current_exe()?.with_file_name("smartbox-parser.exe");
+        let exe = std::env::current_exe()?.with_file_name(if cfg!(windows) {
+            "smartbox-parser.exe"
+        } else {
+            "smartbox-parser"
+        });
         let dir = tempfile::Builder::new()
             .prefix("smartbox-parse-")
             .tempdir()?;
@@ -72,22 +78,34 @@ pub fn parse_document(
                 cmd.env(key, value);
             }
         }
+        #[cfg(windows)]
         let windows = PathBuf::from(
             std::env::var_os("SystemRoot").ok_or_else(|| PyOSError::new_err("系统路径不可用"))?,
         );
+        #[cfg(windows)]
         let sys = windows.join("System32");
         if let Some(data) = visual {
             let input = dir.path().join("visual.json");
             fs::write(&input, data)?;
             cmd.arg("--visual").arg(input);
         }
+        #[cfg(unix)]
+        {
+            cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+                .env("TMPDIR", dir.path())
+                .env("LC_CTYPE", "UTF-8");
+            if let Some(home) = std::env::var_os("HOME") {
+                cmd.env("HOME", home);
+            }
+        }
+        #[cfg(windows)]
+        cmd.creation_flags(NO_WINDOW).env(
+            "PATH",
+            std::env::join_paths([sys.as_path(), windows.as_path()])
+                .map_err(|_| PyValueError::new_err("系统路径无效"))?,
+        );
         let mut child = cmd
             .current_dir(dir.path())
-            .env(
-                "PATH",
-                std::env::join_paths([sys.as_path(), windows.as_path()])
-                    .map_err(|_| PyValueError::new_err("系统路径无效"))?,
-            )
             .env("TMP", dir.path())
             .env("TEMP", dir.path())
             .env("PYINSTALLER_RESET_ENVIRONMENT", "1")
@@ -98,7 +116,6 @@ pub fn parse_document(
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .creation_flags(NO_WINDOW)
             .spawn()?;
         let start = Instant::now();
         loop {
@@ -113,6 +130,7 @@ pub fn parse_document(
                 Ok(None) => {}
             }
             if start.elapsed() >= Duration::from_secs(seconds.into()) {
+                #[cfg(windows)]
                 let _ = Command::new(sys.join("taskkill.exe"))
                     .args(["/PID", &child.id().to_string(), "/T", "/F"])
                     .creation_flags(NO_WINDOW)

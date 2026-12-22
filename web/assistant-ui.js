@@ -1,18 +1,54 @@
 const assistantDraft = {question: '', hashtag: ''};
 
-function renderAnswerCitations(answer, sources) {
-  const ids = new Set(sources.map(source => String(source.source)));
-  let output = '';
-  let previous = 0;
-  for (const match of answer.matchAll(/\[(\d+)\]/g)) {
-    output += esc(answer.slice(previous, match.index));
-    const id = match[1];
-    output += ids.has(id)
-      ? `<button type="button" class="link" data-ask-citation="${id}" aria-label="查看来源 ${id}">${esc(match[0])}</button>`
-      : esc(match[0]);
-    previous = match.index + match[0].length;
+function createAnswerRenderer() {
+  // Only text tokens can create citation buttons. No links, remote images or raw HTML.
+  const md = window.markdownit({html: false, breaks: true, linkify: false})
+    .disable(['link', 'image', 'autolink', 'reference']);
+  md.renderer.rules.text = (tokens, index, options, env) =>
+    tokens[index].content.split(/<br\s*\/?>/i).map(part =>
+      esc(part).replace(/\[(\d+)\]/g, (label, id) => {
+        const source = env.lookup.get(id);
+        if (!source) return label;
+        return `<button type="button" class="answer-ref" data-ask-citation="${id}" aria-label="查看来源 ${id}" title="${esc(source.name)}">${label}</button>`;
+      })
+    ).join('<br>');
+  // WebView2 disallows inline styles. Map Markdown's column alignment to CSS.
+  for (const rule of ['th_open', 'td_open']) {
+    md.renderer.rules[rule] = (tokens, index) => {
+      const token = tokens[index];
+      const align = /^text-align:(left|center|right)$/.exec(token.attrGet('style'))?.[1] || 'left';
+      return `<${token.tag} class="align-${align}"${rule === 'th_open' ? ' scope="col"' : ''}>`;
+    };
   }
-  return output + esc(answer.slice(previous));
+  md.renderer.rules.table_open = () => '<div class="answer-grid" role="region" aria-label="回答表格" tabindex="0"><table>';
+  md.renderer.rules.table_close = () => '</table></div>';
+  return md;
+}
+
+let answerRenderer;
+function renderAnswerCitations(answer, sources) {
+  const lookup = new Map(sources.map(source => [String(source.source), source]));
+  if (!window.markdownit) return `<div class="answer">${esc(answer)}</div>`;
+  answerRenderer ??= createAnswerRenderer();
+  return answerRenderer.render(answer, {lookup});
+}
+
+async function copyAnswer(area, markdown) {
+  if (window.ClipboardItem && navigator.clipboard.write) {
+    const copy = area.cloneNode(true);
+    copy.querySelectorAll('button').forEach(btn => btn.replaceWith(btn.textContent));
+    copy.querySelectorAll('table').forEach(table => table.setAttribute('border', '1'));
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([markdown], {type:'text/plain'}),
+        'text/html': new Blob([copy.innerHTML], {type:'text/html'})
+      })]);
+      return;
+    } catch {
+      // Older WebView2 runtimes may allow only plain text.
+    }
+  }
+  await navigator.clipboard.writeText(markdown);
 }
 
 function renderSmartBoxAssistant() {
@@ -64,16 +100,17 @@ function renderSmartBoxAssistant() {
   function showAnswer(result) {
     answerArea.innerHTML = `<div class="panel">
       <div class="section-head"><h2>基于资料的回答</h2><button class="secondary" data-assistant-copy>复制</button></div>
-      <div class="answer">${renderAnswerCitations(result.answer, result.sources)}</div>
-      <p class="muted">${esc(result.scope)}</p>
-      ${result.sources.map(source => `<button type="button" class="source" data-ask-citation="${source.source}">[${source.source}] ${esc(source.name)} · ${esc(source.location)}</button>`).join('')}
+      <article class="answer-markdown">${renderAnswerCitations(result.answer, result.sources)}</article>
+      <footer class="answer-sources"><p class="muted">${esc(result.scope)}</p>
+      ${result.sources.map(source => `<button type="button" class="source" data-ask-citation="${esc(source.source)}">[${esc(source.source)}] ${esc(source.name)} · ${esc(source.location)}</button>`).join('')}
+      </footer>
     </div>`;
     answerArea.querySelectorAll('[data-ask-citation]').forEach(button => {
       button.onclick = () => {
         const source = result.sources.find(row => String(row.source) === button.dataset.askCitation);
         if (!source) return;
         const originalId = source.original_id || source.id;
-        $('#ask-citation-body').innerHTML = `<h2 id="ask-citation-title">[${source.source}] ${esc(source.name)}</h2>
+        $('#ask-citation-body').innerHTML = `<h2 id="ask-citation-title">[${esc(source.source)}] ${esc(source.name)}</h2>
           <p class="source-path">${esc(source.path)}</p>
           <p><strong>${esc(source.location)}</strong></p>
           <p class="muted">本次回答收到的原文片段</p>
@@ -84,7 +121,7 @@ function renderSmartBoxAssistant() {
     });
     answerArea.querySelector('[data-assistant-copy]').onclick = async () => {
       try {
-        await navigator.clipboard.writeText(result.answer);
+        await copyAnswer(answerArea.querySelector('.answer-markdown'), result.answer);
         toast('已复制');
       } catch {
         toast('复制失败，可选中回答手动复制');

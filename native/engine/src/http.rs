@@ -62,6 +62,7 @@ fn asset(path: &str) -> Option<&'static [u8]> {
         "directories.js",
         "workflows.js",
         "workflows.css",
+        "markdown-it.min.js",
         "assistant-ui.js",
         "processing-ui.js",
         "processing-ui.css",

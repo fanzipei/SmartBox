@@ -1,9 +1,9 @@
 use super::*;
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
-use std::{
-    fs,
-    os::windows::{ffi::OsStrExt, fs::MetadataExt},
-};
+use std::fs;
+#[cfg(windows)]
+use std::os::windows::{ffi::OsStrExt, fs::MetadataExt};
+#[cfg(windows)]
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 fn confirm(text: &str) -> bool {
     MessageDialog::new()
@@ -32,26 +32,44 @@ fn open(path: &Path) -> Result<Value> {
     {
         return Ok(Value::Null);
     }
-    let wide = path
-        .as_os_str()
-        .encode_wide()
-        .chain([0])
-        .collect::<Vec<_>>();
-    unsafe {
-        if ShellExecuteW(
-            std::ptr::null_mut(),
-            std::ptr::null(),
-            wide.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            1,
-        ) as usize
-            <= 32
-        {
-            return Err("无法打开，请检查文件关联".into());
+    #[cfg(target_os = "macos")]
+    if !std::process::Command::new("/usr/bin/open")
+        .arg(path)
+        .status()?
+        .success()
+    {
+        return Err("无法打开文件".into());
+    }
+    #[cfg(windows)]
+    {
+        let wide = path
+            .as_os_str()
+            .encode_wide()
+            .chain([0])
+            .collect::<Vec<_>>();
+        unsafe {
+            if ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                wide.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            ) as usize
+                <= 32
+            {
+                return Err("无法打开，请检查文件关联".into());
+            }
         }
     }
     Ok(Value::Null)
+}
+fn linked(path: &Path) -> Result<bool> {
+    let meta = fs::symlink_metadata(path)?;
+    #[cfg(windows)]
+    return Ok(meta.file_attributes() & 0x400 != 0);
+    #[cfg(unix)]
+    return Ok(meta.is_symlink());
 }
 fn dir(api: &Session, name: &str) -> Result<PathBuf> {
     if name.contains(['\\', '/', ':']) || name == "." || name == ".." {
@@ -64,8 +82,7 @@ fn dir(api: &Session, name: &str) -> Result<PathBuf> {
     let path = PathBuf::from(v["directory"].as_str().ok_or("无效目录")?);
     if !path.is_dir()
         || (!name.is_empty()
-            && (path.file_name().and_then(|s| s.to_str()) != Some(name)
-                || fs::symlink_metadata(&path)?.file_attributes() & 0x400 != 0))
+            && (path.file_name().and_then(|s| s.to_str()) != Some(name) || linked(&path)?))
     {
         return Err("目录不可用".into());
     }
@@ -106,7 +123,7 @@ pub fn handle(api: Session, method: &str, arg: Value) -> Result<Value> {
             let meta = fs::metadata(&p)?;
             if p != dir(&api, name)?
                 || dir(&api, "")?.join(name) != p
-                || meta.creation_time() != old.creation_time()
+                || meta.created()? != old.created()?
                 || meta.modified()? != old.modified()?
             {
                 return Err("目录已变化，请重试".into());

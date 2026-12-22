@@ -2,7 +2,6 @@
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::{
     fs, io,
-    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -11,7 +10,7 @@ use url::Url;
 
 fn regular(path: &Path) -> io::Result<fs::Metadata> {
     let meta = path.symlink_metadata()?;
-    if !meta.is_file() || meta.file_attributes() & 0x400 != 0 {
+    if !meta.is_file() || crate::linked(&meta) {
         return Err(io::Error::other("文件已变化或为链接"));
     }
     Ok(meta)
@@ -29,7 +28,7 @@ pub fn relocate(
             .parent()
             .ok_or_else(|| io::Error::other("目标目录无效"))?;
         let parent = dir.symlink_metadata()?;
-        if !parent.is_dir() || parent.file_attributes() & 0x400 != 0 {
+        if !parent.is_dir() || crate::linked(&parent) {
             return Err(io::Error::other("目标目录不能为链接"));
         }
         let before = regular(&source)?;
@@ -40,7 +39,10 @@ pub fn relocate(
         match fs::hard_link(&source, &target) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(e),
-            Err(e) if matches!(e.raw_os_error(), Some(17 | 1 | 50)) => {
+            Err(e)
+                if e.kind() == io::ErrorKind::CrossesDevices
+                    || (cfg!(windows) && matches!(e.raw_os_error(), Some(17 | 1 | 50))) =>
+            {
                 let mut tmp = tempfile::Builder::new().suffix(".part").tempfile_in(dir)?;
                 io::copy(&mut fs::File::open(&source)?, &mut tmp)?;
                 tmp.as_file().set_modified(before.modified()?)?;

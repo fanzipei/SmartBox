@@ -1,0 +1,47 @@
+name: Build macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-release]
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+            native/engine/target
+          key: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-
+      - name: Build desktop
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          python -m pip install pillow
+          python -c "from PIL import Image; open('desktop/menubar.rgba','wb').write(Image.open('web/smartbox.png').convert('RGBA').resize((36,36), Image.Resampling.LANCZOS).tobytes())"
+          cargo build --locked --release --manifest-path native/Cargo.toml
+      - name: Build index and parser supervisor
+        run: |
+          export PYO3_PYTHON="$(which python)"
+          export RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup"
+          cargo build --locked --release --manifest-path native/engine/Cargo.toml
