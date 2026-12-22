@@ -57,3 +57,16 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(native['search_excerpt'],result()['search_excerpt'])
         with self.assertRaises(OSError):
             core.engine.Matcher([('指针',1)],self.db).score([('',1,0,0)],(0,native['id'],'changed'))
+
+    def test_library_scope_and_cycles(self):
+        for name in ['A/a.txt','A/b.txt','B/c.txt','A/README/d.txt']:
+            self.write(name,b'one')
+        self.store.scan()
+        with self.store.db:
+            self.store.db.execute("UPDATE files SET hashtags=?", ('["a"]',))
+            self.store.db.executemany("INSERT INTO hashtag_edges VALUES(?,?)",[('a','b'),('b','a')])
+        docs=self.store.documents(workspace='A')
+        self.assertEqual([d['copy_count'] for d in docs],[2])
+        self.assertEqual(self.store.tag_scope(docs,{'a','b'})[0],[0])
+        self.assertEqual(self.store.tag_scope(docs,set())[1],{'a':1,'b':1})
+        self.assertNotIn('text',self.store.search('',semantic=False,public_only=True)[0][0])

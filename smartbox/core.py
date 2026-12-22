@@ -368,10 +368,10 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
             self.jobs.heartbeat(False,True)
 
 
-    def rows(self, deleted=False, include_text=True):
+    def rows(self, deleted=False, include_text=True, *, stable=False):
         with self.lock:
             columns = '*' if include_text else 'id,path,hash,size,mtime,summary,project,tags,state,error,deleted,revision,updated,manual,parse_state,hashtags,display_name,tag_manual,meta_revision,pinned,importance,access_count,last_access,asset_state,asset_error'
-            return [dict(r) for r in self.db.execute('SELECT ' + columns + ' FROM files' + ('' if deleted else ' WHERE deleted=0') + ' ORDER BY updated DESC')]
+            return [dict(r) for r in self.db.execute('SELECT ' + columns + ' FROM files' + ('' if deleted else ' WHERE deleted=0') + (' ORDER BY rowid' if stable else ' ORDER BY updated DESC'))]
 
     def retire_material_library(self):
         """Delete generated assets and their indexes from the active data directory."""
@@ -1327,7 +1327,7 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
         # Only the public local search can discard bodies. Assistant and facet
         # queries still need the original text for evidence and verification.
         index_path = None
-        if public_only and engine and kind == 'file' and not semantic and phrase and not facets and not workflow:
+        if public_only and engine and kind == 'file' and not semantic and not facets and not workflow:
             with self.lock:
                 if not self.db.in_transaction:
                     index_path = self.db.execute('PRAGMA database_list').fetchone()[2] or None
@@ -1343,19 +1343,8 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
             raise ValueError('最多可组合 20 个标签，匹配方式必须为全部或任一')
         wanted = {name.casefold() for name in map(tag_name, hashtags)}
         if wanted:
-            parents = {}
-            for parent, child in self.tag_edges():
-                parents.setdefault(child.casefold(), set()).add(parent.casefold())
-            def matches(row):
-                scope = set()
-                pending = [name.casefold() for name in row['hashtags']] or ['__untagged__']
-                while pending:
-                    name = pending.pop()
-                    if name not in scope:
-                        scope.add(name)
-                        pending.extend(parents.get(name, ()))
-                return wanted <= scope if tag_match == 'all' else not wanted.isdisjoint(scope)
-            rows = [row for row in rows if matches(row)]
+            indices, _ = self.tag_scope(rows, wanted, tag_match)
+            rows = [rows[i] for i in indices]
         if not phrase:
             return rows, '当前范围全部内容'
 

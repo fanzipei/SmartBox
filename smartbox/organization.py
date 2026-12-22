@@ -126,11 +126,9 @@ class OrganizationMixin:
             self.db.execute('UPDATE files SET ' + ','.join(k+'=?' for k in columns) + ' WHERE id=?', (*values, fid))
 
     def documents(self, include_text=False, workspace=''):
-        rows = [row for row in self.rows(include_text=include_text) if not reserved_path(row['path'])
-                and (not workspace or workspace_name(row['path']) == workspace)]
-        # A stable representative survives sorting changes; aliases are shared by identical copies.
+        from .core import engine
         with self.lock:
-            order = {r['id']: r['ordinal'] for r in self.db.execute('SELECT id,rowid AS ordinal FROM files')}
+            rows = self.rows(include_text=include_text, stable=True)
             understanding = dict(self.db.execute('SELECT hash,metadata FROM file_understanding'))
             pictures = {}
             for h,raw,edits in self.db.execute("""SELECT hash,extracted,edits FROM workflow_rows
@@ -139,14 +137,23 @@ class OrganizationMixin:
                 if requested := fields.pop('_award_visual',None):
                     pictures[h] = (fields,json.loads(edits),requested)
             sources = dict(self.db.execute('SELECT pdf_hash,slide_id FROM presentation_exports')) if not workspace or workspace.casefold() == 'ppt' else {}
-        groups = {}
-        for row in sorted(rows, key=lambda r: order[r['id']]):
-            groups.setdefault(row['hash'], []).append(row)
-        source_docs = {r['id']:copies[0] for copies in groups.values() for r in copies} if sources else {}
+        if engine:
+            grouped = engine.library([(r['path'],r['hash'],r['hashtags'],r['pinned'],r['importance'],
+                                       r['access_count'],r['last_access'],r['updated'] or 0) for r in rows],
+                                     workspace, time.time())
+            batches = [([rows[i] for i in ids], tags, score) for ids,tags,score in grouped]
+        else:
+            groups = {}
+            for row in rows:
+                if not reserved_path(row['path']) and (not workspace or workspace_name(row['path']) == workspace):
+                    groups.setdefault(row['hash'], []).append(row)
+            batches = [(copies,list(dict.fromkeys(t for r in copies for t in json.loads(r['hashtags']))),None)
+                       for copies in groups.values()]
+        source_docs = {r['id']:copies[0] for copies,_,_ in batches for r in copies} if sources else {}
         docs = []
-        for copies in groups.values():
+        for copies,tags,score in batches:
             result = dict(copies[0])
-            result['hashtags'] = list(dict.fromkeys(t for r in copies for t in json.loads(r['hashtags'])))
+            result['hashtags'] = tags
             result['name'] = result['display_name'] or Path(result['path']).name
             result['copies'] = [{'id': r['id'], 'path': r['path']} for r in copies]
             result['copy_count'] = len(copies)
@@ -174,24 +181,41 @@ class OrganizationMixin:
             source = source_docs.get(sources.get(result['hash']))
             if source:
                 result['presentation_source'] = {'id':source['id'], 'name':source['display_name'] or Path(source['path']).name}
-            result['rank_score'] = (result['pinned'] * 10000 + result['importance'] * 500
+            result['rank_score'] = score if score is not None else (result['pinned'] * 10000 + result['importance'] * 500
                                     + math.log1p(result['access_count']) * 20
                                     + (30 * math.exp(-(time.time()-result['last_access'])/(30*86400)) if result['last_access'] else 0))
             docs.append(result)
-        return sorted(docs, key=lambda r: (r['rank_score'], r['updated']), reverse=True)
+        return docs if engine else sorted(docs, key=lambda r: (r['rank_score'], r['updated']), reverse=True)
 
-    def catalog(self, workspace='', assets=None):
-        counts = {}
-        docs = self.documents(workspace=workspace) if workspace else self.documents()
+    def tag_scope(self, contents, wanted, mode='all'):
+        from .core import engine
+        edges = [(p.casefold(),c.casefold()) for p,c in self.tag_edges()]
+        tags = [[t.casefold() for t in doc['hashtags']] for doc in contents]
+        if engine:
+            return engine.tag_scope(tags, edges, wanted, mode=='all')
+        counts, ids = {}, []
+        for i,pending in enumerate(tags):
+            if wanted and not pending:
+                pending.append('__untagged__')
+            seen = set()
+            while pending:
+                name = pending.pop()
+                if name not in seen:
+                    seen.add(name)
+                    pending.extend(a for a,b in edges if b==name)
+            if not wanted:
+                for tag in seen:
+                    counts[tag] = counts.get(tag,0)+1
+            elif (wanted <= seen if mode=='all' else not wanted.isdisjoint(seen)):
+                ids.append(i)
+        return ids,counts
+
+    def catalog(self, workspace='', assets=None, docs=None):
+        if docs is None:
+            docs = self.documents(workspace=workspace) if workspace else self.documents()
         if assets is None:
             assets = self.material_library(include_text=False, workspace=workspace) if workspace else []
-        contents = docs + assets
-        for doc in contents:
-            expanded = set()
-            for tag in doc['hashtags']:
-                expanded.update(t.casefold() for t in self.ancestors(tag))
-            for tag in expanded:
-                counts[tag] = counts.get(tag, 0) + 1
+        _,counts = self.tag_scope(docs+assets, set())
         with self.lock:
             visible = set(counts)
             if workspace:

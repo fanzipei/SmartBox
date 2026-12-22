@@ -103,9 +103,10 @@ def make_handler(store, intake=None, desktop_key=None):
                         with store.lock:
                             assets = [] if store.file_library_only else store.material_library(include_text=False,**scope)
                             filtered = [] if store.file_library_only else store.material_library(include_text=False,filtered=True,**scope)
-                            snapshot = {'files':store.documents(**scope), 'assets':assets, 'filtered_assets':filtered,
+                            docs = store.documents(**scope)
+                            snapshot = {'files':docs, 'assets':assets, 'filtered_assets':filtered,
                                         'workspace':current.name, 'search_history':store.recent_file_searches(current.name), 'workspaces':[item.public() for item in workspaces.values()],
-                                        **store.catalog(assets=assets+filtered,**scope),
+                                        **store.catalog(docs=docs,assets=assets+filtered,**scope),
                                         'events':store.recent_events(**scope), 'feedback':store.recent_feedback(**scope), 'last_scan':store.last_scan,
                                         'scan_error':store.scan_error, 'processing':store.processing()}
                         return self.json_response(snapshot)
