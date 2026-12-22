@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $installed = Join-Path $env:LOCALAPPDATA 'Programs\SmartBoxNative\SmartBox.exe'
-$staged = Join-Path $PSScriptRoot 'dist\SmartBox-0.9.0\SmartBox.exe'
+$staged = Join-Path $PSScriptRoot 'dist\SmartBox-1.0.0\SmartBox.exe'
 if (Test-Path -LiteralPath $installed) {
     Start-Process -FilePath $installed -ArgumentList '--show' -WindowStyle Hidden
 } elseif (Test-Path -LiteralPath $staged) {
@@ -8,6 +8,6 @@ if (Test-Path -LiteralPath $installed) {
 } elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'build\rust-package\SmartBox.exe')) {
     Start-Process -FilePath (Join-Path $PSScriptRoot 'build\rust-package\SmartBox.exe') -ArgumentList '--show' -WindowStyle Hidden
 } else {
-    throw 'Install SmartBox 0.6 or run native/package.ps1 first.'
+    throw 'Install SmartBox 1.0 or run native/package.ps1 first.'
 }
 

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import connections
-from .core import engine, Conflict, MAX_FILE, Store, bounded_extract, digest, extract
+from .core import engine, Conflict, MAX_FILE, Store, bounded_extract, digest
 from .documents_intake import DocumentsIntake
 from .file_thumbnails import SLIDE_FORMATS, file_preview
 from .workspaces import configure_workspace, selected_workspace, workspace_catalog
@@ -405,7 +405,6 @@ def main():
     parser.add_argument('--port', default=8765, type=int)
     parser.add_argument('--default-vault')
     parser.add_argument('--documents-root')
-    parser.add_argument('--extract-file')
     parser.add_argument('--extract-assets')
     parser.add_argument('--extract-output')
     args = parser.parse_args()
@@ -414,14 +413,6 @@ def main():
         if not args.extract_output:
             parser.error('--extract-output is required')
         extract_materials(args.extract_assets,args.extract_output)
-        return
-    if args.extract_file:
-        if not args.extract_output:
-            parser.error('--extract-output is required')
-        result = extract(Path(args.extract_file))
-        content, error = result
-        Path(args.extract_output).write_text(json.dumps({'text': content, 'error': error,
-                                                        'locations': getattr(result, 'locations', [])}, ensure_ascii=False), encoding='utf8')
         return
     desktop_key=os.environ.pop('SMARTBOX_DESKTOP_KEY',None)
     store = Store(args.home, args.default_vault, file_library_only=True, desktop_setup=bool(desktop_key))

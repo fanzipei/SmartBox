@@ -26,7 +26,26 @@ def video_preview(path):
         return early_frame
 
 
-def visual_excerpt(path, text, locations):
+def visual_excerpt(path,text,locations):
+    import sys
+    if getattr(sys,'frozen',False):
+        if path.suffix.lower() not in IMAGE_FORMATS | VIDEO_FORMATS | {'.pdf'}:
+            return None
+        import json
+        import smartbox_engine
+        request=json.dumps(dict(text=text,locations=locations),ensure_ascii=False)
+        data=json.loads(smartbox_engine.parse_document(path.absolute(),45,request))
+        pair=data.get('visual')
+        if not pair:
+            return None
+        if not (isinstance(pair,list) and len(pair)==2 and all(isinstance(v,str) for v in pair)
+                and pair[1].startswith('data:image/jpeg;base64,')):
+            raise ValueError('无效画面')
+        return tuple(pair)
+    return render_excerpt(path,text,locations)
+
+
+def render_excerpt(path, text, locations):
     suffix = Path(path).suffix.lower()
     if suffix in IMAGE_FORMATS:
         with Image.open(path) as original:

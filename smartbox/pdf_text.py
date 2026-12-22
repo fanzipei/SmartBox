@@ -142,6 +142,13 @@ def read_image(path, limit):
     return located.result('' if text else '本地 OCR 未读到文字')
 
 
+def reading_score(text):
+    readable=sum(c.isalnum() for c in text)
+    years=len(re.findall(r'(?<!\d)(?:19|20)\d{2}(?!\d)',text))
+    words=len(re.findall(r'[A-Za-z]{4,}|[\u3400-\u9fff]{3,}',text))
+    return readable + 4*years + 2*words
+
+
 def rotated_reading(path, original):
     from PIL import Image
 
@@ -153,7 +160,9 @@ def rotated_reading(path, original):
                 image.rotate(angle,expand=True).save(candidate,'PNG',compress_level=1)
                 rotated.append(candidate)
         alternatives = ocr_images(rotated,document=True)
-        return max([original,*alternatives.values()],key=lambda value:sum(ch.isalpha() for ch in value)).strip()
+        # A backwards OCR pass can turn digits into letters. Prefer coherent
+        # numbers and words, retaining the original orientation on ties.
+        return max([original,*alternatives.values()],key=reading_score).strip()
     finally:
         for candidate in rotated:
             candidate.unlink(missing_ok=True)

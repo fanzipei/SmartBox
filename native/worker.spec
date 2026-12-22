@@ -52,5 +52,9 @@ exe = EXE(
     entitlements_file=None,
 )
 
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='worker')
+# The two entry points share packaged modules and DLLs, but not a process.
+assert Path(a.scripts[-1][1]).name == 'service.py'
+parser_exe = EXE(pyz, list(a.scripts[:-1])+[('parser_entry',str(root/'desktop/parser_entry.py'),'PYSOURCE')],
+                 [], exclude_binaries=True, name='smartbox-parser', console=True, upx=False)
+coll = COLLECT(exe, parser_exe, a.binaries, a.datas, strip=False, upx=False, name='worker')
 

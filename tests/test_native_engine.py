@@ -137,3 +137,23 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             core.engine.pack(target,[(path,'source.txt',core.digest(path))])
         self.assertEqual(target.read_bytes(),b'prior')
+
+    def test_text_reader_and_legacy_fallback(self):
+        text='指针😀'*50000
+        path=self.write('utf.txt',text.encode('utf-8-sig'))
+        with patch('smartbox.core.parser_command',side_effect=AssertionError('unexpected parser')):
+            self.assertEqual(core.bounded_extract(path)[0],text[:core.TEXT_LIMIT])
+        old=self.write('old.txt','中文测试'.encode('gb18030'))
+        self.assertIsNone(core.engine.text_preview(old,core.TEXT_LIMIT))
+        self.assertEqual(core.bounded_extract(old)[0],'中文测试')
+
+    def test_parser_entry_is_independent(self):
+        import subprocess,sys
+        result=subprocess.run([sys.executable,'-B','-c',
+            "import sys,smartbox.parser; assert not set(sys.modules).intersection(['smartbox.core','smartbox.server','smartbox_engine','smartbox.connections'])"],
+            timeout=15,check=False)
+        self.assertEqual(result.returncode,0)
+
+    def test_keep_number_evidence(self):
+        from smartbox.pdf_text import reading_score
+        self.assertGreater(reading_score('REPORT 2025'),reading_score('szoz abcdex'))

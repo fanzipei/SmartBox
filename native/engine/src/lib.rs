@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod operations;
 mod exports;
+mod parser;
 mod library;
 mod database;
 mod files;
@@ -311,6 +312,8 @@ fn smartbox_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(exports::corrections, module)?)?;
     module.add_function(wrap_pyfunction!(exports::pack, module)?)?;
     module.add_class::<exports::Bundle>()?;
+    module.add_function(wrap_pyfunction!(parser::text_preview, module)?)?;
+    module.add_function(wrap_pyfunction!(parser::parse_document, module)?)?;
     module.add_class::<Matcher>()?;
     module.add_class::<http::Server>()?;
     module.add_function(wrap_pyfunction!(files::import_bytes, module)?)?;
