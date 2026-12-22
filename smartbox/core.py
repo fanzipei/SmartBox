@@ -986,6 +986,27 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
             base_url = self.get(prefix+'base_url')
             model = self.get('myllm_visual_model' if visual and use_myllm else prefix+'model')
         connections.validate_provider(base_url,model,key)
+        return self._chat(base_url, model, key, messages, use_myllm, max_tokens, understanding)
+
+    def test_provider(self, small, draft=None):
+        prefix = 'myllm_' if small else ''
+        changes = {}
+        if draft is not None:
+            if not isinstance(draft, dict) or not {'base_url','model'} <= draft.keys():
+                raise ValueError('请填写接口地址和模型名称')
+            changes = {prefix+k: draft[k] for k in ('base_url','model','api_key','key_action') if k in draft}
+            if isinstance(changes.get(prefix+'api_key'),str) and not changes[prefix+'api_key'].strip():
+                del changes[prefix+'api_key']
+        with self.lock:
+            if draft is None and small and not self.get('myllm_enabled'):
+                raise ValueError('请先启用小模型')
+            base, model, key = connections.resolve_provider(self, changes, prefix)
+        # Never route a test via the other model, or expose a test credential to background jobs.
+        self._chat(base, model, key, [{'role':'user','content':'这是 SmartBox API 连通测试。请只回复：连接成功。'}],
+                   small, 512, False)
+        return {'answer':'连接成功', 'base_url':base, 'model':model}
+
+    def _chat(self, base_url, model, key, messages, use_myllm, max_tokens, understanding):
         payload = {'model':model, 'messages':messages,
                    'max_tokens':min(max_tokens,850 if understanding else 512) if use_myllm else max_tokens}
         body = json.dumps(payload, ensure_ascii=False).encode()

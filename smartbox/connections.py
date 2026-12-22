@@ -22,16 +22,40 @@ def validate_provider(url, model, key):
         raise ValueError('请填写 API Key，本机免密接口可留空')
 
 
+def resolve_provider(store, changes, prefix, *, validate=True):
+    """Resolve one provider under the store lock, without changing saved settings."""
+    def field(name):
+        name = prefix + name
+        value = changes[name] if name in changes else store.get(name)
+        if not isinstance(value, str):
+            raise ValueError('模型连接参数格式无效')
+        return value.strip()
+
+    url, model = field('base_url'), field('model')
+    action = changes.get(prefix+'key_action', '')
+    changed = url.rstrip('/') != store.get(prefix+'base_url').strip().rstrip('/')
+    if action not in ('', 'reuse', 'clear'):
+        raise ValueError('密钥选项无效')
+    if action == 'clear':
+        if not changed or urlsplit(url).hostname not in ('localhost', '127.0.0.1', '::1'):
+            raise ValueError('仅切换到本机免密地址时可移除原密钥')
+        key = ''
+    else:
+        key = field('api_key')
+        supplied = bool(changes.get(prefix+'api_key', '').strip())
+        if changed and not supplied and action != 'reuse' and store.get(prefix+'api_key'):
+            raise ValueError('接口地址已更改，请重新输入 API Key 或确认将已保存的密钥用于新地址')
+    if validate:
+        validate_provider(url, model, key)
+    return url, model, key
+
+
 def prepare(store, changes):
-    def field(key):
-        value = changes.get(key,store.get(key))
-        return value.strip() if isinstance(value,str) else value
-    for prefix in ('','myllm_'):
-        url,model,key = [prefix+n for n in ('base_url','model','api_key')]
-        if field(url).rstrip('/') != store.get(url).rstrip('/') and store.get(key) and not changes.get(key):
-            raise ValueError('更改接口地址时请重新填写密钥，或先清除原密钥')
-        if not prefix or field('myllm_enabled'):
-            validate_provider(field(url), field(model), field(key))
+    for prefix in ('', 'myllm_'):
+        enabled = not prefix or changes.get('myllm_enabled', store.get('myllm_enabled'))
+        resolve_provider(store, changes, prefix, validate=enabled)
+        if changes.get(prefix+'key_action') == 'clear':
+            changes[prefix+'api_key'] = ''
     for name in ('base_url','model','api_key','myllm_base_url','myllm_model','myllm_api_key','myllm_visual_model'):
         if name in changes:
             changes[name]=changes[name].strip()

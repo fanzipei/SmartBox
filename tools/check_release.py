@@ -12,6 +12,41 @@ flags = getattr(subprocess,'CREATE_NO_WINDOW',0)
 sys.path[:0] = [str(root), str(worker/'_internal')]
 from smartbox.core import Store
 
+def check_connection_preview(api):
+    """Both unsaved providers must reach the selected URL with no saved changes."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    seen = []
+    class MockProvider(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            seen.append((self.path, body['model'], self.headers.get('Authorization')))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    saved = api('settings')
+    with ThreadingHTTPServer(('127.0.0.1', 0), MockProvider) as service:
+        thread = Thread(target=service.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for small, name in [(True,'mini'), (False,'large')]:
+                url = f'http://127.0.0.1:{service.server_port}/{name}/v1'
+                draft = dict(base_url=url, model=name, api_key='test-only')
+                result = api('test-ai', dict(small=small, draft=draft))
+                assert result['base_url']==url and result['model']==name
+                assert 'test-only' not in json.dumps(result)
+                assert seen.pop()==(f'/{name}/v1/chat/completions',name,'Bearer test-only')
+            assert not seen and api('settings')==saved
+            print('PASS unsaved provider URL, model, credential and settings isolation')
+        finally:
+            service.shutdown()
+            thread.join(5)
+
+
 def run(folder):
     vault,home=folder/'测试目录',folder/'db'
     vault.mkdir()
@@ -59,6 +94,7 @@ def run(folder):
                     return json.loads(res.read())
                 finally:
                     conn.close()
+            check_connection_preview(api)
             if sys.platform=='linux' and os.environ.get('SMARTBOX_TEST_KEYRING'):
                 fake=secrets.token_hex(16)
                 api('settings',dict(model='offline',base_url='http://127.0.0.1:1/v1',api_key=fake,ai_enabled=False))

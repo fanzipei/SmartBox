@@ -2,7 +2,7 @@
 
 SmartBox 是一个支持 Windows、macOS 和 Ubuntu 桌面的文件整理和检索工具。选择一个本地文件夹后，可以用文件正文、标签、图片文字和 AI 摘要查找文件，也可以把一批材料中的固定字段整理成表格。
 
-[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [下载 macOS 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) · [下载 Ubuntu 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-ubuntu) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
+[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [下载 macOS 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.1) · [下载 Ubuntu 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.1) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
 
 [图解上手](#图解上手) · [安装](#安装) · [第一次使用](#第一次使用) · [连接设置](#连接设置) · [文件安全和隐私](#文件安全和隐私) · [从源码构建](#从源码构建)
 
@@ -90,11 +90,11 @@ SmartBox 是一个支持 Windows、macOS 和 Ubuntu 桌面的文件整理和检�
 
 ### Ubuntu 24.04 LTS 桌面版（amd64）
 
-在 [Ubuntu 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-ubuntu) 下载 `.deb` 包和配套的 `.sha256` 文件。适用于 Intel 和 AMD 的 64 位 x86 电脑。在下载目录运行以下命令，确认校验结果为 OK 后安装。
+在 [Ubuntu 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.1) 下载 `.deb` 包和配套的 `.sha256` 文件。适用于 Intel 和 AMD 的 64 位 x86 电脑。在下载目录运行以下命令，确认校验结果为 OK 后安装。
 
 ```bash
-sha256sum -c smartbox_1.0.0-1_amd64.deb.sha256
-sudo apt install ./smartbox_1.0.0-1_amd64.deb
+sha256sum -c smartbox_1.0.1-1_amd64.deb.sha256
+sudo apt install ./smartbox_1.0.1-1_amd64.deb
 ```
 
 从应用程序菜单打开 SmartBox，或以普通用户运行 `smartbox`。安装时 APT 会从系统软件源补齐 WebKitGTK、Tesseract 中英文识别数据和 GNOME 密钥环等依赖。无需另外安装 Python。首次保存 API Key 时可能需要解锁登录密钥环。
@@ -105,14 +105,14 @@ sudo apt install ./smartbox_1.0.0-1_amd64.deb
 
 ### macOS 14 及以上
 
-1. 在「关于本机」查看芯片。在 [Mac 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) 选择 Apple 芯片用的 `arm64` 或 Intel 用的 `x86_64` 镜像，配套的 `.sha256` 文件用于校验。把两个文件放在同一目录，进入该目录运行 `shasum -a 256 -c 文件名.dmg.sha256`。
+1. 在「关于本机」查看芯片。在 [Mac 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.1) 选择 Apple 芯片用的 `arm64` 或 Intel 用的 `x86_64` 镜像，配套的 `.sha256` 文件用于校验。把两个文件放在同一目录，进入该目录运行 `shasum -a 256 -c 文件名.dmg.sha256`。
 2. 打开 DMG，将 **SmartBox** 拖到 **Applications**，推出镜像，再从「应用程序」启动。已内置解析器，图片与扫描 PDF 使用系统 Vision 识别。
 3. 测试版仅做了本地签名（ad hoc），未经 Apple Developer ID 签名或公证。若系统拦截，确认下载来源和校验值后可参阅 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。请保留系统安全设置。
 4. 根据需要授权访问所选文件夹。关闭窗口后可从菜单栏或程序坞重新打开。要随登录启动，可自行添加到系统的「登录项」。
 
 ### Windows x64
 
-在 Releases 下载 `SmartBox-Setup-1.0.0-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
+在 Releases 下载 `SmartBox-Setup-1.0.1-x64.exe`。安装前可用 PowerShell 的 `Get-FileHash` 核对同页的 SHA-256 文件。安装包未签名。需要可用的 Microsoft Edge WebView2 Runtime。
 
 ## 第一次使用
 
@@ -133,8 +133,8 @@ sudo apt install ./smartbox_1.0.0-1_amd64.deb
 | 小模型（可选） | 勾选后独立填写地址、文本模型和密钥。短文本、信息抽取等优先使用小模型。长输入、复杂问答使用大模型。 |
 | 小模型的视觉模型（可选） | 填写同一服务提供的视觉模型名称。留空时图片交给大模型。 |
 
-- 先保存，再分别点击测试连接。测试发送简短文本，无法验证模型的识图能力。
-- 本机免密服务可以填写 `http://127.0.0.1:8080/v1` 并留空密钥。远程服务请使用 HTTPS。更换服务地址时需重新输入密钥，避免将旧密钥发送给新服务。
+- 在大模型或小模型旁点击 **测试连接**，立即使用当前填写的 Base URL、文本模型和密钥发送一条简短测试消息。测试不发送资料，也不验证识图能力。确认显示的地址和模型正确后，点 **保存设置** 才会用于后续任务。
+- 本机免密服务可以填写 `http://127.0.0.1:8080/v1` 并留空密钥。远程服务请使用 HTTPS。同一地址下密钥留空会保留原值。更换地址时请填写新密钥，或确认新地址可信后选择复用已保存的密钥。切换至本机免密服务时可选择保存时移除旧密钥。
 - 软件不预置个人模型地址或 API Key。Windows 版使用当前用户的 DPAPI 保护已保存的密钥。macOS 版将加密 API Key 的密钥保存在登录钥匙串中。Ubuntu 版通过 Secret Service 保存加密密钥。请勿把密钥写进目录说明、截图或公开仓库。
 
 ## 常用功能

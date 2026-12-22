@@ -33,6 +33,6 @@ if(!$tool){throw "NSIS not installed"}
 New-Item -ItemType Directory dist -Force|Out-Null
 & $tool /INPUTCHARSET UTF8 native/setup.nsi
 if($LASTEXITCODE){throw "Installer failed"}
-$name='SmartBox-Setup-1.0.0-x64.exe'
+$name='SmartBox-Setup-1.0.1-x64.exe'
 "$((Get-FileHash "dist/$name").Hash)  $name"|Set-Content "dist/$name.sha256" -Encoding ascii
 

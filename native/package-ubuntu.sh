@@ -29,7 +29,7 @@ install -Dm644 build/smartbox.png "$stage/usr/share/icons/hicolor/256x256/apps/s
 chmod 755 "$stage"
 cat > "$stage/DEBIAN/control" <<EOF
 Package: smartbox
-Version: 1.0.0-1
+Version: 1.0.1-1
 Section: utils
 Priority: optional
 Architecture: amd64
@@ -42,7 +42,7 @@ Description: SmartBox local document organizer
  Search, tag, index and extract information from local documents.
  Includes an isolated parser and supports local OCR.
 EOF
-file=smartbox_1.0.0-1_amd64.deb
+file=smartbox_1.0.1-1_amd64.deb
 dpkg-deb --root-owner-group --build "$stage" "dist/$file"
 dpkg-deb --info "dist/$file"
 (cd dist && sha256sum "$file" > "$file.sha256")

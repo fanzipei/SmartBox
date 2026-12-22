@@ -350,6 +350,10 @@ dialog dd {margin:0;overflow-wrap:anywhere}
 .model-names {grid-template-columns:repeat(2,minmax(0,1fr))}
 .model-fields label {font-weight:550}
 .model-fields input {display:block}
+.model-fields .key-choice,.model-fields .test-result {grid-column:1/-1}
+.model-fields .key-choice select {width:100%;min-width:0}
+.test-result {margin:0;overflow-wrap:anywhere;color:var(--accent);font-size:13px}
+.test-result[data-state=error] {color:#af3e28}
 .providers:has(fieldset[hidden]) {grid-template-columns:minmax(0,1fr)}
 .providers:has(fieldset[hidden]) .main-provider {padding:0}
 .providers:has(fieldset[hidden]) .small-provider {border:0;border-top:1px solid var(--line);padding:16px 0 0;margin-top:16px}

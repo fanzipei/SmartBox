@@ -246,10 +246,9 @@ def make_handler(store, intake=None, desktop_key=None):
                 if route == '/api/test-ai':
                     if not self.local():
                         return self.json_response({'error': '只能在电脑上测试接口'}, 403)
-                    small=obj.get('small') is True
-                    if small and not store.get('myllm_enabled'):
-                        raise ValueError('请先保存小模型设置')
-                    return self.json_response({'answer':store.ai([{'role':'user','content':'这是 SmartBox API 连通测试。请只回复：连接成功。'}],prefer_configured=not small)})
+                    if type(obj.get('small', False)) is not bool or ('draft' in obj and not isinstance(obj['draft'], dict)):
+                        raise ValueError('模型连接参数格式无效')
+                    return self.json_response(store.test_provider(obj.get('small', False), obj.get('draft')))
                 if route == '/api/search/history':
                     store.remember_file_search(obj.get('query',''), obj.get('workspace',''))
                     return self.json_response({'ok':True})

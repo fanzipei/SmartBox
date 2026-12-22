@@ -35,7 +35,7 @@ export PYTHONPATH="$PWD/build/engine"
 python -B tools/bench_release.py
 python -B tools/check_release.py "$app/Contents/Resources/worker"
 python -B tools/test_mac_launch.py "$app"
-file="SmartBox-1.0.0-macOS-$(uname -m).dmg"
+file="SmartBox-1.0.1-macOS-$(uname -m).dmg"
 hdiutil create -ov -format UDZO -volname SmartBox -srcfolder "$stage" "dist/$file"
 hdiutil verify "dist/$file"
 (cd dist && shasum -a 256 "$file" > "$file.sha256")

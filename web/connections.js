@@ -17,14 +17,22 @@ function providerFields(s) {
   const row=(name,caption,value,type='text',extra='')=>
     `<label>${caption}<input name="${name}" type="${type}" value="${esc(value||'')}" spellcheck="false" ${extra}></label>`;
   const key=(prefix,has)=>row(prefix+'api_key','API Key','', 'password',
-    `autocomplete="new-password" placeholder="${has?'已设置，留空保留':'本机免密接口可留空'}"`);
-  const test=(action,caption)=>`<button type="button" class="model-test" data-action="${action}" title="测试已保存的${caption}" aria-label="测试已保存的${caption}">${settingsIcon('test')}测试连接</button>`;
+    `autocomplete="new-password" data-saved="${!!has}" placeholder="${has?'已设置，留空保留':'本机免密接口可留空'}"`)+`
+    <label class="key-choice" hidden>接口地址已更改
+      <select name="${prefix}key_action" disabled required>
+        <option value="">请选择密钥用法，或在上方输入新密钥</option>
+        <option value="reuse">确认将已保存的密钥发送到此新地址</option>
+        <option value="clear">本机免密，保存时移除旧密钥</option>
+      </select>
+    </label>
+    <p class="test-result" role="status" hidden></p>`;
+  const test=(action,caption)=>`<button type="button" class="model-test" data-action="${action}" title="测试当前填写的${caption}连接" aria-label="测试当前填写的${caption}连接">${settingsIcon('test')}测试连接</button>`;
   return `<section class="panel connections-panel">
     <div class="settings-heading">
       <h2>${settingsIcon('models')}模型连接</h2>
       ${settingToggle('ai_enabled',s.ai_enabled,'启用 AI')}
     </div>
-    <p class="settings-tip">启用后，选取的文本和图片会发送到已配置的模型。请使用兼容 OpenAI 的接口。</p>
+    <p class="settings-tip">启用后，选取的文本和图片会发送到已配置的模型。测试连接使用当前填写的参数，不会自动保存。</p>
     <div class="providers">
       <div class="provider main-provider">
         <div class="settings-heading"><h3>大模型 API <small>必填</small></h3></div>
@@ -102,4 +110,65 @@ function promptSetup(data){
     }catch(e){report(e);}finally{submit.disabled=false;}
   };
   dlg.showModal();
+}
+
+function updateKeyChoice(provider) {
+  const url = provider.querySelector('input[type=url]');
+  const key = provider.querySelector('input[type=password]');
+  const choice = provider.querySelector('.key-choice');
+  const changed = url.value.trim().replace(/\/+$/, '') !== url.defaultValue.trim().replace(/\/+$/, '');
+  const show = changed && key.dataset.saved === 'true' && !key.value.trim();
+  choice.hidden = choice.querySelector('select').disabled = !show;
+  const select = choice.querySelector('select');
+  select.value = '';
+  let local = false;
+  try { local = ['localhost','127.0.0.1','[::1]'].includes(new URL(url.value).hostname); } catch {}
+  const clear = select.querySelector('[value=clear]');
+  clear.hidden = clear.disabled = !local;
+  key.placeholder = show ? '输入新密钥，或在下方选择' : key.dataset.saved === 'true' ? '已设置，留空保留' : '本机免密接口可留空';
+}
+
+document.addEventListener('input', event => {
+  const provider = event.target.closest('.provider');
+  if (!provider) return;
+  if (['url','password'].includes(event.target.type)) updateKeyChoice(provider);
+  const status = provider.querySelector('.test-result');
+  status.textContent = '';
+  status.hidden = true;
+  // A response to an older edit must never mark the current values as tested.
+  provider.testRequest = null;
+  provider.querySelector('.model-test').disabled = false;
+});
+
+async function testProviderConnection(button) {
+  const provider = button.closest('.provider');
+  const small = button.dataset.action === 'test-small';
+  const prefix = small ? 'myllm_' : '';
+  const fields = button.form.elements;
+  const draft = {};
+  for (const name of ['base_url','model','api_key','key_action']) {
+    const input = fields[prefix + name];
+    if (input.disabled) continue;
+    if (!input.reportValidity()) return;
+    if (name !== 'api_key' || input.value.trim()) draft[name] = input.value.trim();
+  }
+  const status = provider.querySelector('.test-result');
+  const request = provider.testRequest = {};
+  status.hidden = false;
+  status.dataset.state = 'busy';
+  status.textContent = '正在测试当前填写的连接…';
+  try {
+    const result = await api('test-ai', {small, draft});
+    if (provider.testRequest !== request) return;
+    const dirty = ['model','base_url','api_key','key_action'].some(name=>{
+      const input = fields[prefix+name];
+      return !input.disabled && input.value !== (input.defaultValue || '');
+    }) || (small && !fields.myllm_enabled.defaultChecked);
+    status.dataset.state = 'success';
+    status.textContent = '连接成功 · ' + result.model + ' · ' + result.base_url + (dirty ? '（尚未保存）' : '');
+  } catch (e) {
+    if (provider.testRequest !== request) return;
+    status.dataset.state = 'error';
+    status.textContent = '测试失败 · ' + e.message;
+  }
 }
