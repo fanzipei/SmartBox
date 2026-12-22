@@ -40,7 +40,8 @@ jobs:
           rustc -V
       - name: Install Python dependencies
         timeout-minutes: 6
-        run: python -m pip install --retries 2 --only-binary=:all: -r native/macos/requirements.txt
+        run: |
+          python -m pip install --retries 2 --only-binary=:all: -r native/macos/requirements.txt
       - name: Build, sign and test SmartBox
         run: bash native/package-macos.sh
       - uses: actions/upload-artifact@v4
