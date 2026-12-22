@@ -5,6 +5,9 @@ from urllib.parse import urlsplit
 
 
 def validate_provider(url, model, key):
+    from .core import engine
+    if engine:
+        engine.endpoint(url,model,bool(key))
     try:
         endpoint = urlsplit(url)
         _ = endpoint.port

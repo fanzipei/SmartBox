@@ -111,6 +111,9 @@ def publish(source, target):
 def move_file(source, target, version, digest, checksum):
     if is_link(source) or file_version(source) != version:
         raise OSError('源文件已更改')
+    from .core import engine
+    if engine:
+        return engine.relocate(source,target,checksum)
     try:
         publish(source, target)
         return

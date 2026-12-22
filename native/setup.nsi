@@ -2,7 +2,7 @@ Unicode True
 !include MUI2.nsh
 !include LogicLib.nsh
 Name "SmartBox"
-OutFile "..\dist\SmartBox-Setup-0.7.0-x64.exe"
+OutFile "..\dist\SmartBox-Setup-0.8.0-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\SmartBoxNative"
 RequestExecutionLevel user
 SetCompressor zlib
@@ -37,7 +37,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "SmartBox"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\SmartBox.exe,0"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.7.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   CreateShortCut "$DESKTOP\SmartBox.lnk" "$INSTDIR\SmartBox.exe"
   CreateShortCut "$SMPROGRAMS\SmartBox.lnk" "$INSTDIR\SmartBox.exe"

@@ -330,6 +330,9 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
         return Path(self.get('vault'))
 
     def settings(self):
+        if hasattr(self.db,'native'):
+            with self.lock:
+                return {**json.loads(self.db.native.public_settings()),'setup':connections.setup(self)}
         return {**{k: self.get(k) for k in ('vault', 'base_url', 'model', 'ai_enabled', 'auto_organize','image_filter_mode','myllm_enabled','myllm_base_url','myllm_model','myllm_visual_model','documents_intake')},
                 'setup':connections.setup(self),'has_myllm_key':bool(self.get('myllm_api_key')),
                 'has_api_key': bool(self.get('api_key'))}
@@ -1081,6 +1084,8 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
         payload = {'model':model, 'messages':messages,
                    'max_tokens':min(max_tokens,850 if understanding else 512) if use_myllm else max_tokens}
         body = json.dumps(payload, ensure_ascii=False).encode()
+        if engine and getattr(self,'desktop_transport',False):
+            return engine.chat(base_url,model,key,body,bool(use_myllm))
         provider = '小模型' if use_myllm else '大模型'
         headers={'Content-Type':'application/json','User-Agent':'SmartBox/0.6'}
         if key:

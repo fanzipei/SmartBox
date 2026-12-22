@@ -425,6 +425,7 @@ def main():
         return
     desktop_key=os.environ.pop('SMARTBOX_DESKTOP_KEY',None)
     store = Store(args.home, args.default_vault, file_library_only=True, desktop_setup=bool(desktop_key))
+    store.desktop_transport = bool(desktop_key)
     intake = DocumentsIntake(store, args.documents_root, bounded_extract, digest) if args.documents_root else None
     vault_intake=DocumentsIntake(store,store.vault,bounded_extract,digest,vault_root=True)
     handler=make_handler(store,intake or vault_intake,desktop_key)

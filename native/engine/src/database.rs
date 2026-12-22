@@ -91,6 +91,31 @@ impl Database {
             jobs: Scheduler::new(),
         })
     }
+    // Build the settings response from one snapshot. Never return keys or tokens.
+    fn public_settings(&self, py: Python<'_>) -> PyResult<String> {
+        self.access(py, |db| {
+            let mut data = serde_json::Map::new();
+            let mut query = db.prepare_cached("SELECT key,value FROM settings")?;
+            let mut rows = query.query([])?;
+            while let Some(row) = rows.next()? {
+                let key: String = row.get(0)?;
+                let raw: String = row.get(1)?;
+                let value: serde_json::Value = serde_json::from_str(&raw)
+                    .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                match key.as_str() {
+                    "api_key" | "myllm_api_key" => {
+                        let name = if key=="api_key" {"has_api_key"} else {"has_myllm_key"};
+                        data.insert(name.into(), value.as_str().is_some_and(|s|!s.is_empty()).into());
+                    }
+                    "vault" | "base_url" | "model" | "ai_enabled" | "auto_organize" |
+                    "image_filter_mode" | "myllm_enabled" | "myllm_base_url" |
+                    "myllm_model" | "myllm_visual_model" | "documents_intake" => {data.insert(key,value);}
+                    _ => {}
+                }
+            }
+            Ok(serde_json::Value::Object(data).to_string())
+        })
+    }
     fn execute(&self, py: Python<'_>, sql: String, bindings: Params) -> PyResult<ResultSet> {
         let args = params(py, bindings);
         let (names, rows, count, id) = self.access(py, move |db| {

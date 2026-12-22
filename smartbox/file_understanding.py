@@ -161,6 +161,8 @@ def summary_adds_to_title(value, title_keys):
 
 def short_file_summary(value, *, filenames=(), fields=None):
     """Keep one content-bearing observation that adds to the displayed title."""
+    if not fields and (not isinstance(value,str) or not value.strip()):
+        return ''
     titles = [Path(name).stem.strip() for name in filenames if name]
     title_keys = [key for title in titles if len(key := summary_key(title).replace('的','')) >= 4]
     if not isinstance(value,str):

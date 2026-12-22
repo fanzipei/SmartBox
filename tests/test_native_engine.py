@@ -70,3 +70,51 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.store.tag_scope(docs,{'a','b'})[0],[0])
         self.assertEqual(self.store.tag_scope(docs,set())[1],{'a':1,'b':1})
         self.assertNotIn('text',self.store.search('',semantic=False,public_only=True)[0][0])
+
+    def test_no_overwrite_and_changed_input(self):
+        path=self.write('file.txt',b'original')
+        other=self.write('second.txt',b'old')
+        checksum=core.digest(path)
+        with self.assertRaises(FileExistsError):
+            core.engine.relocate(path,other,checksum)
+        self.assertEqual(other.read_bytes(),b'old')
+        other.unlink()
+        with self.assertRaises(OSError):
+            core.engine.relocate(path,other,'changed')
+        self.assertTrue(path.exists())
+        core.engine.relocate(path,other,checksum)
+        self.assertFalse(path.exists())
+        self.assertEqual(core.digest(other),checksum)
+
+    def test_private_settings_and_loopback(self):
+        import json,threading
+        from http.server import BaseHTTPRequestHandler,HTTPServer
+        seen=[]
+        class Server(BaseHTTPRequestHandler):
+            def log_message(self,*args): pass
+            def do_POST(self):
+                seen.append((self.path,self.headers['Authorization'],json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                self.send_response(200 if len(seen)==1 else 302)
+                self.send_header('Location','/unexpected')
+                self.end_headers()
+                self.wfile.write(b'{"choices":[{"message":{"content":"ok"}}]}')
+        with HTTPServer(('127.0.0.1',0),Server) as server:
+            t=threading.Thread(target=server.serve_forever,daemon=True)
+            t.start()
+            try:
+                s=self.store
+                s.desktop_transport=True
+                s.save_settings(dict(model='demo',api_key='dummy',base_url=f'http://127.0.0.1:{server.server_port}/v1'))
+                public=s.settings()
+                self.assertTrue(public['has_api_key'])
+                self.assertNotIn('api_key',public)
+                self.assertNotIn('token',public)
+                self.assertEqual(s.ai([]),'ok')
+                with self.assertRaisesRegex(ValueError,'302'):
+                    s.ai([])
+                self.assertEqual(len(seen),2)
+                self.assertEqual(seen[0][:2],('/v1/chat/completions','Bearer dummy'))
+                self.assertEqual(seen[0][2]['model'],'demo')
+            finally:
+                server.shutdown()
+                t.join()
