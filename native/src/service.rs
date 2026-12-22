@@ -125,7 +125,7 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
         .parent()
         .unwrap()
         .join("../Resources/worker");
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let dir = std::env::current_exe()?.parent().unwrap().join("worker");
     let mut entropy = [0u8; 32];
     getrandom::fill(&mut entropy).map_err(|_| "无法创建会话")?;
@@ -137,9 +137,9 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
     let mut command = Command::new(dir.join("smartbox-service.exe"));
     #[cfg(windows)]
     command.creation_flags(0x08000000);
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     let mut command = Command::new(dir.join("smartbox-service"));
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     command.env("SMARTBOX_PARENT", std::process::id().to_string());
     let mut child = command
         .current_dir(&dir)

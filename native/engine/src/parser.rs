@@ -93,7 +93,7 @@ pub fn parse_document(
         {
             cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
                 .env("TMPDIR", dir.path())
-                .env("LC_CTYPE", "UTF-8");
+                .env("LC_CTYPE", if cfg!(target_os = "linux") { "C.UTF-8" } else { "UTF-8" });
             if let Some(home) = std::env::var_os("HOME") {
                 cmd.env("HOME", home);
             }

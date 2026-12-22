@@ -415,7 +415,7 @@ def main():
             parser.error('--extract-output is required')
         extract_materials(args.extract_assets,args.extract_output)
         return
-    if sys.platform == 'darwin' and (parent:=os.environ.pop('SMARTBOX_PARENT',None)):
+    if os.name=='posix' and (parent:=os.environ.pop('SMARTBOX_PARENT',None)):
         # The desktop owns this process, including when the shell crashes.
         def supervise():
             import time

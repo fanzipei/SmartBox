@@ -131,6 +131,13 @@ fn panel(
                 }
             });
     }
+    #[cfg(target_os = "linux")]
+    let view = {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        builder.build_gtk(window.default_vbox().ok_or("无法创建 GTK 容器")?)?
+    };
+    #[cfg(not(target_os = "linux"))]
     let view = builder.build(&window)?;
     window.set_visible(true);
     if !small {
@@ -221,6 +228,19 @@ fn documents() -> Result<PathBuf> {
         Ok(s.into())
     }
 }
+#[cfg(target_os = "linux")]
+fn documents() -> Result<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?);
+    if let Ok(out) = std::process::Command::new("/usr/bin/xdg-user-dir").arg("DOCUMENTS").output() {
+        if out.status.success() {
+            let path = PathBuf::from(String::from_utf8(out.stdout)?.trim_end_matches('\n'));
+            if path.is_absolute() && path != home && path != Path::new("/") {
+                return Ok(path)
+            }
+        }
+    }
+    Ok(home.join("Documents"))
+}
 #[cfg(target_os = "macos")]
 fn documents() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?).join("Documents"))
@@ -271,9 +291,23 @@ fn run() -> Result<()> {
         PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?)
             .join("Library/Application Support/SmartBox"),
     );
+    #[cfg(target_os = "linux")]
+    let home = match test {
+        Some(dir) => dir,
+        None => std::env::var_os("XDG_DATA_HOME").map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or(PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?).join(".local/share"))
+            .join("smartbox"),
+    };
     #[cfg(windows)]
     let home = test
         .unwrap_or(PathBuf::from(std::env::var_os("APPDATA").ok_or("APPDATA")?).join("SmartBox"));
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(&home)?;
+    }
+    #[cfg(not(target_os = "linux"))]
     fs::create_dir_all(&home)?;
     let background = std::env::args().any(|a| a == "--background");
     let lock = fs::OpenOptions::new()
@@ -305,7 +339,7 @@ fn run() -> Result<()> {
     menu.append_items(&[&show, &quit])?;
     #[cfg(windows)]
     let menu_icon = tray_icon::Icon::from_path(icon(), None)?;
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     let menu_icon = tray_icon::Icon::from_rgba(
         include_bytes!("../../desktop/menubar.rgba").to_vec(),
         36,
@@ -318,6 +352,8 @@ fn run() -> Result<()> {
         .with_menu_on_left_click(cfg!(target_os = "macos"));
     #[cfg(windows)]
     let tray = builder.build()?;
+    #[cfg(target_os = "linux")]
+    let tray = builder.build().ok();
     #[cfg(target_os = "macos")]
     let (mut pending_tray, mut tray, mut menubar) = (Some(builder), None, None);
     let p = proxy.clone();
@@ -342,7 +378,11 @@ fn run() -> Result<()> {
         .unwrap_or_else(|_| "Ctrl+Shift+Alt+B".into())
         .trim()
         .to_string();
-    let mut active = combo
+    #[cfg(target_os = "linux")]
+    let supports_hotkeys = std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_some();
+    #[cfg(not(target_os = "linux"))]
+    let supports_hotkeys = true;
+    let mut active = supports_hotkeys && combo
         .parse::<HotKey>()
         .is_ok_and(|k| manager.register(k).is_ok());
     let p = proxy.clone();
@@ -365,7 +405,7 @@ fn run() -> Result<()> {
     }
     let mut serial = 0;
     let mut issue = false;
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     let smoke = std::env::var_os("SMARTBOX_SMOKE").is_some()
         && std::env::var_os("SMARTBOX_DATA_DIR").is_some();
     event_loop.run(move |event, target, flow| {
@@ -443,7 +483,7 @@ fn run() -> Result<()> {
                 let method = req["method"].as_str().unwrap_or("").to_string();
                 let arg = req["arg"].clone();
                 let p = proxy.clone();
-                #[cfg(target_os="macos")]
+                #[cfg(unix)]
                 if smoke && method=="smokeReady" {
                     let _=fs::write(home.join("ui-ready"),"OK");
                     let _=proxy.send_event(Ev::Exit);
@@ -460,7 +500,9 @@ fn run() -> Result<()> {
                 {
                     let mut err = String::new();
                     if method == "setShortcut" {
-                        if let Err(e) = shortcut(
+                        if !supports_hotkeys {
+                            err = "请在系统的键盘设置中添加自定义快捷键，命令为 smartbox".into();
+                        } else if let Err(e) = shortcut(
                             &manager,
                             &home,
                             &mut combo,
@@ -511,7 +553,7 @@ fn run() -> Result<()> {
                 }
             }
             Event::MainEventsCleared => {
-                #[cfg(target_os="macos")]
+                #[cfg(unix)]
                 if smoke {
                     if let Some(w)=&main{
                         let _=w.view.evaluate_script(r#"if(window.smartbox && window.markdownit && document.querySelector('dialog.vault-setup[open]')) window.ipc.postMessage(JSON.stringify({method:"smokeReady"}))"#);

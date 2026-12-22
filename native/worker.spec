@@ -7,7 +7,7 @@ root=Path(SPECPATH).parent
 datas = [(str(root/'smartbox/index.sql'), 'smartbox'),
          (str(root/'web'), 'web'),
          (str(root/'skills/file-understanding'), 'skills/file-understanding')]
-ext='smartbox_engine.so' if sys.platform=='darwin' else 'smartbox_engine.pyd'
+ext='smartbox_engine.so' if sys.platform!='win32' else 'smartbox_engine.pyd'
 binaries = [(str(root/'build'/'engine'/ext), '.')]
 hiddenimports = []
 tmp_ret = collect_all('pypdf')

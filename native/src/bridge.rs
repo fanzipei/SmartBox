@@ -32,8 +32,12 @@ fn open(path: &Path) -> Result<Value> {
     {
         return Ok(Value::Null);
     }
+    #[cfg(target_os = "linux")]
+    let opener = "/usr/bin/xdg-open";
     #[cfg(target_os = "macos")]
-    if !std::process::Command::new("/usr/bin/open")
+    let opener = "/usr/bin/open";
+    #[cfg(unix)]
+    if !std::process::Command::new(opener)
         .arg(path)
         .status()?
         .success()
