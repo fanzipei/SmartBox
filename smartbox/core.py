@@ -87,7 +87,7 @@ def bounded_extract(path, timeout=None):
         except OSError:
             return '', '解析失败：文件不可读'
     if timeout is None:
-        timeout = 135 if os.name=='nt' and path.suffix.lower()=='.pdf' else 30
+        timeout = 135 if path.suffix.lower()=='.pdf' else (75 if sys.platform=='darwin' and path.suffix.lower() in IMAGE_FORMATS else 30)
     if engine and getattr(sys,'frozen',False):
         try:
             data=json.loads(engine.parse_document(path.absolute(),int(timeout),None))

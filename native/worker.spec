@@ -2,11 +2,13 @@
 from PyInstaller.utils.hooks import collect_all
 
 from pathlib import Path
+import sys
 root=Path(SPECPATH).parent
 datas = [(str(root/'smartbox/index.sql'), 'smartbox'),
          (str(root/'web'), 'web'),
          (str(root/'skills/file-understanding'), 'skills/file-understanding')]
-binaries = [(str(root/'build'/'engine'/'smartbox_engine.pyd'), '.')]
+ext='smartbox_engine.so' if sys.platform=='darwin' else 'smartbox_engine.pyd'
+binaries = [(str(root/'build'/'engine'/ext), '.')]
 hiddenimports = []
 tmp_ret = collect_all('pypdf')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]

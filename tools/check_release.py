@@ -1,4 +1,4 @@
-"""Smoke-test the Windows distribution on disposable files with AI disabled."""
+"""Smoke-test the packaged distribution on disposable files with AI disabled."""
 import json, os, secrets, sqlite3, subprocess, sys, tempfile, time
 from http.client import HTTPConnection
 from pathlib import Path
@@ -6,7 +6,9 @@ from docx import Document
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1]
-worker = root/'build/rust-package/worker'
+worker = Path(sys.argv[1]) if len(sys.argv)>1 else root/'build/rust-package/worker'
+suffix = '.exe' if os.name=='nt' else ''
+flags = getattr(subprocess,'CREATE_NO_WINDOW',0)
 sys.path[:0] = [str(root), str(worker/'_internal')]
 from smartbox.core import Store
 
@@ -22,7 +24,7 @@ def run(folder):
     doc.save(vault/'02测试.docx')
     (vault/'03文本.txt').write_text('UTF8 文件',encoding='utf8')
     image=Image.new('RGB',(1000,220),'white')
-    ImageDraw.Draw(image).text((40,60),'SMARTBOX 2026',fill='black',font=ImageFont.truetype('arial.ttf',80))
+    ImageDraw.Draw(image).text((40,60),'SMARTBOX 2026',fill='black',font=ImageFont.truetype('arial.ttf' if os.name=='nt' else '/System/Library/Fonts/Helvetica.ttc',80))
     picture=vault/'04扫描.png'
     image.save(picture)
     image.save(vault/'05扫描.pdf','PDF',resolution=150)
@@ -38,13 +40,13 @@ def run(folder):
     visual=folder/'visual.json'
     visual.write_text('{"text":"","locations":[]}',encoding='utf8')
     result=folder/'result.json'
-    subprocess.run([worker/'smartbox-parser.exe','--extract-file',picture,'--extract-output',result,'--visual',visual],
-                   check=True,timeout=45,cwd=folder,creationflags=subprocess.CREATE_NO_WINDOW)
+    subprocess.run([worker/('smartbox-parser'+suffix),'--extract-file',picture,'--extract-output',result,'--visual',visual],
+                   check=True,timeout=45,cwd=folder,creationflags=flags)
     assert json.loads(result.read_text(encoding='utf8'))['visual'][1].startswith('data:image/jpeg;base64,')
     key=secrets.token_hex(32)
-    with subprocess.Popen([worker/'smartbox-service.exe','--home',home,'--default-vault',vault,'--port','0'],
+    with subprocess.Popen([worker/('smartbox-service'+suffix),'--home',home,'--default-vault',vault,'--port','0'],
                           cwd=worker,env=dict(os.environ,SMARTBOX_DESKTOP_KEY=key,PYTHONIOENCODING='utf-8'),
-                          stdout=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW) as child:
+                          stdout=subprocess.PIPE,creationflags=flags) as child:
         try:
             port=int(child.stdout.readline().strip().split(b':')[-1])
             def api(path,body=None):

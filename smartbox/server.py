@@ -7,6 +7,7 @@ import os
 import shutil
 import tempfile
 import threading
+import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -414,6 +415,14 @@ def main():
             parser.error('--extract-output is required')
         extract_materials(args.extract_assets,args.extract_output)
         return
+    if sys.platform == 'darwin' and (parent:=os.environ.pop('SMARTBOX_PARENT',None)):
+        # The desktop owns this process, including when the shell crashes.
+        def supervise():
+            import time
+            while os.getppid()==int(parent):
+                time.sleep(1)
+            os._exit(0)
+        threading.Thread(target=supervise,daemon=True).start()
     desktop_key=os.environ.pop('SMARTBOX_DESKTOP_KEY',None)
     store = Store(args.home, args.default_vault, file_library_only=True, desktop_setup=bool(desktop_key))
     store.desktop_transport = bool(desktop_key)

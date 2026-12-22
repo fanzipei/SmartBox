@@ -1,5 +1,6 @@
 """Read PDF text in page order and OCR pages containing a scan."""
 import os
+import sys
 import re
 import tempfile
 import time
@@ -95,7 +96,7 @@ def read_pdf(path, limit):
                         if sum(c.isalnum() for c in alternate) > sum(c.isalnum() for c in text):
                             text = alternate
                         native_chars = sum(c.isalnum() for c in text)
-                        if WINDOWS and native_chars < 50 and (has_page_image(visual) or (number <= 3 and native_chars < 12)):
+                        if (WINDOWS or sys.platform=="darwin") and native_chars < 50 and (has_page_image(visual) or (number <= 3 and native_chars < 12)):
                             if folder is None:
                                 folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='smartbox-ocr-')))
                             target = folder / f'page-{number}.png'
@@ -125,7 +126,7 @@ def read_pdf(path, limit):
 def read_image(path, limit):
     from PIL import Image, ImageOps
     located = LocatedText(limit)
-    if not WINDOWS:
+    if not WINDOWS and sys.platform!="darwin":
         return located.result('当前系统未提供本地图片 OCR')
     with tempfile.TemporaryDirectory(prefix='smartbox-ocr-') as temp:
         target = Path(temp)/'image.png'

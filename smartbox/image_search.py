@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -89,6 +90,13 @@ def page_reading(readings):
 
 
 def ocr_images(paths, *, document=False):
+    if paths and sys.platform == 'darwin':
+        helper=Path(sys.executable).with_name('smartbox-ocr') if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[1]/'build/rust-package/worker/smartbox-ocr'
+        try:
+            run=subprocess.run([str(helper),*map(str,paths)],timeout=60,capture_output=True,check=True)
+            return {str(p):t[:8000 if document else 3000] for p,t in zip(paths,json.loads(run.stdout),strict=True)}
+        except (OSError,ValueError,subprocess.SubprocessError):
+            return {}
     if not paths or os.name != 'nt':
         return {}
     encoded = base64.b64encode(WINDOWS_OCR.encode('utf-16le')).decode('ascii')
