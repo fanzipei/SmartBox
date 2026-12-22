@@ -12,3 +12,18 @@ printf 'temporary-test-password' | gnome-keyring-daemon --unlock --components=se
 python -B tools/bench_release.py
 python -B tools/check_release.py /opt/smartbox/worker
 python -B tools/test_mac_launch.py /usr/bin/smartbox
+# Exercise single-instance activation and clean exit even without a tray host.
+export SMARTBOX_DATA_DIR="$HOME/smoke"
+mkdir -p "$SMARTBOX_DATA_DIR/Documents"
+smartbox --background &
+pid=$!
+for i in {1..50}; do
+    if test -e "$SMARTBOX_DATA_DIR/desktop.lock"; then break; fi
+    sleep 0.2
+done
+test -e "$SMARTBOX_DATA_DIR/desktop.lock"
+timeout 10 smartbox
+timeout 10 smartbox --quit
+timeout 15 tail --pid="$pid" -f /dev/null
+wait "$pid"
+echo 'PASS background startup, second instance and Quit action'

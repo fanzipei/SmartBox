@@ -8,3 +8,9 @@ Icon=smartbox
 Terminal=false
 Categories=Office;Utility;
 StartupWMClass=SmartBox
+Actions=Quit;
+
+[Desktop Action Quit]
+Name=Quit SmartBox
+Name[zh_CN]=退出 SmartBox
+Exec=smartbox --quit

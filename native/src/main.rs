@@ -317,11 +317,27 @@ fn run() -> Result<()> {
         .write(true)
         .open(home.join("desktop.lock"))?;
     let signal = home.join("show.request");
+    #[cfg(target_os = "linux")]
+    let quit_signal = home.join("quit.request");
+    #[cfg(target_os = "linux")]
+    let quit_requested = std::env::args().any(|a| a == "--quit");
     if lock.try_lock().is_err() {
+        #[cfg(target_os = "linux")]
+        if quit_requested {
+            let _ = fs::File::create_new(quit_signal);
+            return Ok(());
+        }
         if !background {
             let _ = fs::File::create_new(signal);
         }
         return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = fs::remove_file(&quit_signal);
+        if quit_requested {
+            return Ok(());
+        }
     }
     let _ = fs::remove_file(&signal);
     #[cfg(windows)]
@@ -518,7 +534,7 @@ fn run() -> Result<()> {
                     let _ = p.send_event(Ev::Reply(
                         seq,
                         id,
-                        json!({"shortcut":combo,"active":active}),
+                        json!({"shortcut":combo,"active":active,"systemShortcut":!supports_hotkeys}),
                         err,
                     ));
                 } else {
@@ -558,6 +574,10 @@ fn run() -> Result<()> {
                     if let Some(w)=&main{
                         let _=w.view.evaluate_script(r#"if(window.smartbox && window.markdownit && document.querySelector('dialog.vault-setup[open]')) window.ipc.postMessage(JSON.stringify({method:"smokeReady"}))"#);
                     }
+                }
+                #[cfg(target_os = "linux")]
+                if quit_signal.exists() && fs::remove_file(&quit_signal).is_ok() {
+                    let _ = proxy.send_event(Ev::Exit);
                 }
                 if signal.exists() && fs::remove_file(&signal).is_ok() {
                     let _ = proxy.send_event(Ev::Show);

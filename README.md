@@ -1,10 +1,25 @@
 # SmartBox
 
-SmartBox 是一个常驻 Windows 托盘或 macOS 菜单栏的文件整理和检索工具。选择一个本地文件夹后，可以用文件正文、标签、图片文字和 AI 摘要查找文件，也可以把一批材料中的固定字段整理成表格。
+SmartBox 是一个支持 Windows、macOS 和 Ubuntu 桌面的文件整理和检索工具。选择一个本地文件夹后，可以用文件正文、标签、图片文字和 AI 摘要查找文件，也可以把一批材料中的固定字段整理成表格。
 
-[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [下载 macOS 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
+[下载 Windows x64 安装包](https://github.com/fanzipei/SmartBox/releases/latest) · [下载 macOS 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-macos) · [下载 Ubuntu 测试版](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-ubuntu) · [查看发布记录](https://github.com/fanzipei/SmartBox/releases)
 
 ## 安装
+
+### Ubuntu 24.04 LTS 桌面版（amd64）
+
+在 [Ubuntu 发布页](https://github.com/fanzipei/SmartBox/releases/tag/v1.0.0-ubuntu) 下载 `.deb` 包和配套的 `.sha256` 文件。适用于 Intel 和 AMD 的 64 位 x86 电脑。在下载目录运行以下命令，确认校验结果为 OK 后安装。
+
+```bash
+sha256sum -c smartbox_1.0.0-1_amd64.deb.sha256
+sudo apt install ./smartbox_1.0.0-1_amd64.deb
+```
+
+从应用程序菜单打开 SmartBox，或以普通用户运行 `smartbox`。安装时 APT 会从系统软件源补齐 WebKitGTK、Tesseract 中英文识别数据和 GNOME 密钥环等依赖。无需另外安装 Python。首次保存 API Key 时可能需要解锁登录密钥环。
+
+- 关闭主窗口后，程序继续在后台运行。再次启动 SmartBox 可唤出窗口。托盘显示取决于桌面是否支持 AppIndicator。退出可用托盘菜单或 `smartbox --quit`。
+- X11 下默认快捷键为 Ctrl + Shift + Alt + B。Wayland 下请在系统「键盘」设置中为命令 `smartbox` 自行绑定快捷键。
+- 退出程序后，运行 `sudo apt remove smartbox` 卸载。原始资料和用户索引会保留。此测试版提供 SHA-256 校验文件，未配置签名软件源。
 
 ### macOS 14 及以上
 
@@ -38,7 +53,7 @@ SmartBox 是一个常驻 Windows 托盘或 macOS 菜单栏的文件整理和检�
 
 - 先保存，再分别点击测试连接。测试发送简短文本，无法验证模型的识图能力。
 - 本机免密服务可以填写 `http://127.0.0.1:8080/v1` 并留空密钥。远程服务请使用 HTTPS。更换服务地址时需重新输入密钥，避免将旧密钥发送给新服务。
-- 软件不预置个人模型地址或 API Key。Windows 版使用当前用户的 DPAPI 保护已保存的密钥。macOS 版将加密 API Key 的密钥保存在登录钥匙串中。请勿把密钥写进目录说明、截图或公开仓库。
+- 软件不预置个人模型地址或 API Key。Windows 版使用当前用户的 DPAPI 保护已保存的密钥。macOS 版将加密 API Key 的密钥保存在登录钥匙串中。Ubuntu 版通过 Secret Service 保存加密密钥。请勿把密钥写进目录说明、截图或公开仓库。
 
 ## 常用功能
 
@@ -53,10 +68,23 @@ SmartBox 是一个常驻 Windows 托盘或 macOS 菜单栏的文件整理和检�
 - 标签和虚拟名称不会改动原文件。**自动归档会移动文件**。按目录规则归档根目录的文件时，或启用「自动整理 Windows 文档顶层的文件」后，请注意右下角的移动通知和撤销按钮。文档顶层整理默认关闭。
 - 工作区的 `README/` 存放目录描述、`config.json` 及 `tags.md`、`search.md`、`ask.md` 等规则，不作为资料索引。系统文件、临时文件和旧的顶层「文献」目录也会跳过。
 - 文件夹断开时会暂停处理，提示重连或改选目录。也可在「设置与连接」修改路径。切换目录不会搬移旧目录中的文件。原有索引和部分配置会留在本机，切换工作区不提供用户间的安全隔离。
-- Windows 本地数据保存在 `%APPDATA%\SmartBox`，macOS 保存在 `~/Library/Application Support/SmartBox`。索引可能含有正文、识别文本和工作流结果，请保护该目录。备份时先从托盘退出，再分别备份资料和应用数据。
+- Windows 本地数据保存在 `%APPDATA%\SmartBox`，macOS 保存在 `~/Library/Application Support/SmartBox`，Ubuntu 默认保存在 `~/.local/share/smartbox`（遵循 XDG_DATA_HOME）。索引可能含有正文、识别文本和工作流结果，请保护该目录。备份时先从托盘退出，再分别备份资料和应用数据。
 - 使用外部模型时，选取的文本、文件名、图像或问题可能发送到所配置的服务。请确认服务的数据处理方式和文件的使用权限。关闭 AI 可停止新的自动模型分析。
 
 ## 从源码构建
+
+### Ubuntu
+
+在 Ubuntu 24.04 amd64 上使用稳定版 Rust 和 Python 3.12。需要先安装 [Ubuntu 构建工作流](.github/workflows/ubuntu.yml) 中列出的系统依赖和 `python3-venv`、`build-essential`。在仓库根目录运行以下命令。
+
+```bash
+python3 -m venv build/linux-env
+source build/linux-env/bin/activate
+python -m pip install -r native/ubuntu/requirements.txt
+bash native/package-ubuntu.sh
+```
+
+生成的安装包和 SHA-256 文件位于 `dist/`。工作流在临时桌面会话中安装并测试软件，随后卸载。
 
 ### macOS
 
@@ -83,7 +111,7 @@ build/.venv/Scripts/python.exe -B -m unittest discover -s tests
 
 输出目录为 `build/rust-package` 和 `dist`。桌面版不再打包旧素材库使用的 TinyCLIP 和 ONNX Runtime。
 
-`native/src` 管理托盘、快捷键、系统监听及 WebView2 或 WebKit 窗口。`native/engine` 负责本机 HTTP 传输、公开设置、SQLite、任务调度、增量扫描、文件校验与归档、文件分组、关键词评分、多标签筛选、模型 HTTP 请求、工作流候选与纠正规则、ZIP 和 Excel 导出。桌面版只监听本机回环地址。关闭窗口并完成待处理任务后，处理服务可休眠，文件变化或打开窗口时唤醒。
+`native/src` 管理托盘、快捷键、系统监听及 WebView2、WebKit 或 WebKitGTK 窗口。`native/engine` 负责本机 HTTP 传输、公开设置、SQLite、任务调度、增量扫描、文件校验与归档、文件分组、关键词评分、多标签筛选、模型 HTTP 请求、工作流候选与纠正规则、ZIP 和 Excel 导出。桌面版只监听本机回环地址。关闭窗口并完成待处理任务后，处理服务可休眠，文件变化或打开窗口时唤醒。
 
 
 ## 1.0 进程与测试

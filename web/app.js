@@ -194,6 +194,12 @@ function shortcutSettings(){
 }
 
 function showShortcut(form, result){
+  if(result.systemShortcut){
+    form.querySelector('.muted').textContent='请在系统的「键盘」设置中为命令 smartbox 添加自定义快捷键。';
+    form.querySelector('label').hidden=true;
+    form.elements.shortcut.parentElement.hidden=true;
+    return;
+  }
   form.elements.shortcut.value=result.shortcut;
   form.querySelector('#shortcut-status').textContent=result.active
     ? '已启用，后台运行时可用。'
