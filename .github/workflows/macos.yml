@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.apple_only && '["macos-26"]' || '["macos-latest","macos-15-intel"]') }}
+        runner: ${{ fromJSON(inputs.apple_only && '["macos-26"]' || '["macos-26","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
