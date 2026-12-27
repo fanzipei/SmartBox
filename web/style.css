@@ -347,7 +347,7 @@ dialog dd {margin:0;overflow-wrap:anywhere}
 .model-actions {display:flex;align-items:center;gap:14px;margin-left:auto}
 .model-actions .model-list {padding:3px 0;font-size:12px;white-space:nowrap;font-weight:600;color:var(--accent)}
 .model-list:hover {text-decoration:underline}
-.model-fields input[type=hidden] {display:none}
+.model-fields input[hidden] {display:none}
 .model-fields .model-options {width:100%;min-width:0;display:block;line-height:20px;font-size:13px;padding:8px 10px;background-color:#fbfcfb;text-overflow:ellipsis}
 .model-test {font-size:12px;font-weight:600;color:var(--accent);padding:3px 0;white-space:nowrap;gap:5px}
 .model-test svg {width:16px}

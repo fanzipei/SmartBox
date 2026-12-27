@@ -133,7 +133,7 @@ document.addEventListener('input', event => {
   if (!provider) return;
   if (['url','password'].includes(event.target.type)) updateKeyChoice(provider);
   if (['url','password'].includes(event.target.type) || event.target.name?.endsWith('key_action')) {
-    provider.querySelectorAll('input[type=hidden]').forEach(resetModelPicker);
+    provider.querySelectorAll('input[hidden]').forEach(resetModelPicker);
     provider.querySelector('.model-list').disabled = false;
   }
   const status = provider.querySelector('.test-result');
@@ -154,7 +154,7 @@ function providerDraft(button, listing) {
   for (const name of names) {
     const input = fields[prefix + name];
     if (input.disabled) continue;
-    if (name === 'model' && input.type === 'hidden' && !input.parentElement.querySelector('select').reportValidity()) return;
+    if (name === 'model' && input.hidden && !input.parentElement.querySelector('select').reportValidity()) return;
     if (!input.reportValidity()) return;
     if (name !== 'api_key' || input.value.trim()) draft[name] = input.value.trim();
   }
@@ -163,10 +163,8 @@ function providerDraft(button, listing) {
 
 function resetModelPicker(input) {
   input.parentElement.querySelector('select')?.remove();
-  const value = input.value;
-  input.type = 'text';
-  if (input.dataset.savedModel !== undefined) input.defaultValue = input.dataset.savedModel;
-  input.value = value;
+  input.hidden = false;
+  input.required = input.name !== 'myllm_visual_model';
 }
 
 function showModelPicker(input, models) {
@@ -182,7 +180,7 @@ function showModelPicker(input, models) {
   select.add(manual);
   select.value = current;
   select.onchange = () => {
-    if (select.selectedOptions[0] === manual) {
+    if (select.options[select.selectedIndex] === manual) {
       resetModelPicker(input);
       input.focus();
       input.select();
@@ -191,8 +189,8 @@ function showModelPicker(input, models) {
       input.dispatchEvent(new Event('input',{bubbles:true}));
     }
   };
-  input.dataset.savedModel = input.defaultValue;
-  input.type = 'hidden';
+  input.required = false;
+  input.hidden = true;
   input.after(select);
 }
 
@@ -233,7 +231,7 @@ async function testProviderConnection(button) {
     if (provider.testRequest !== request) return;
     const dirty = ['model','base_url','api_key','key_action'].some(name=>{
       const input = fields[prefix+name];
-      return !input.disabled && input.value !== (input.dataset?.savedModel ?? input.defaultValue ?? '');
+      return !input.disabled && input.value !== (input.defaultValue || '');
     }) || (small && !fields.myllm_enabled.defaultChecked);
     status.dataset.state = 'success';
     status.textContent = '文本连接成功 · ' + result.model + ' · ' + result.base_url + (dirty ? '（尚未保存）' : '');
