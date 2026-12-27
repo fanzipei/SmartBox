@@ -10,7 +10,7 @@ import time
 import zipfile
 from pathlib import Path
 from .file_understanding import short_file_summary
-from .workspaces import reserved_path, workspace_name
+from .workspaces import ignored_file, reserved_path, workspace_name
 
 GENERIC = {'待整理', '未分类', '材料', '资料', '文件', 'documents', 'inbox', '未标注'}
 PARENTS = {'RoboCup': '机器人竞赛', '机器人竞赛': '竞赛', '论文': '科研', '项目申报': '科研',
@@ -125,11 +125,47 @@ class OrganizationMixin:
                 values[columns.index('parse_state')] = 'pending'
             self.db.execute('UPDATE files SET ' + ','.join(k+'=?' for k in columns) + ' WHERE id=?', (*values, fid))
 
+    def _fallback_snapshot(self, include_text, workspace, now):
+        """Development mode without the compiled engine."""
+        groups = {}
+        for row in self.rows(include_text=include_text, stable=True):
+            path = row['path']
+            if reserved_path(path) or ignored_file(path.rsplit('/',1)[-1].rstrip(' .')):
+                continue
+            if not workspace or workspace_name(path) == workspace:
+                groups.setdefault(row['hash'], []).append(row)
+        metadata = dict(self.db.execute('SELECT hash,metadata FROM file_understanding'))
+        docs = []
+        for copies in groups.values():
+            doc = dict(copies[0])
+            doc['hashtags'] = list(dict.fromkeys(t for r in copies for t in json.loads(r['hashtags'])))
+            doc['copies'] = [{'id': r['id'], 'path': r['path']} for r in copies]
+            doc['copy_count'] = len(copies)
+            doc['_metadata'] = metadata.get(doc['hash'])
+            doc['rank_score'] = (doc['pinned'] * 10000 + doc['importance'] * 500
+                + math.log1p(doc['access_count']) * 20
+                + (30 * math.exp((doc['last_access']-now)/(30*86400)) if doc['last_access'] else 0))
+            docs.append(doc)
+        return sorted(docs, key=lambda r: (r['rank_score'], r['updated'] or 0), reverse=True)
+
     def documents(self, include_text=False, workspace=''):
-        from .core import engine
+        return self._document_snapshot(include_text, workspace)[0]
+
+    def documents_with_progress(self, workspace=''):
         with self.lock:
-            rows = self.rows(include_text=include_text, stable=True)
-            understanding = dict(self.db.execute('SELECT hash,metadata FROM file_understanding'))
+            docs, counts = self._document_snapshot(False, workspace)
+            # The toolbar always reports global progress, including other folders.
+            return docs, self.processing(None if workspace else counts)
+
+    def _document_snapshot(self, include_text, workspace):
+        from .core import engine
+        counts = None
+        with self.lock:
+            native = getattr(self.db, 'native', None)
+            if engine and hasattr(native, 'file_snapshot'):
+                docs, counts = native.file_snapshot(workspace, time.time(), include_text)
+            else:
+                docs = self._fallback_snapshot(include_text, workspace, time.time())
             pictures = {}
             for h,raw,edits in self.db.execute("""SELECT hash,extracted,edits FROM workflow_rows
                     WHERE signature!='' AND extracted LIKE '%"_award_visual"%' ORDER BY rowid"""):
@@ -137,28 +173,11 @@ class OrganizationMixin:
                 if requested := fields.pop('_award_visual',None):
                     pictures[h] = (fields,json.loads(edits),requested)
             sources = dict(self.db.execute('SELECT pdf_hash,slide_id FROM presentation_exports')) if not workspace or workspace.casefold() == 'ppt' else {}
-        if engine:
-            grouped = engine.library([(r['path'],r['hash'],r['hashtags'],r['pinned'],r['importance'],
-                                       r['access_count'],r['last_access'],r['updated'] or 0) for r in rows],
-                                     workspace, time.time())
-            batches = [([rows[i] for i in ids], tags, score) for ids,tags,score in grouped]
-        else:
-            groups = {}
-            for row in rows:
-                if not reserved_path(row['path']) and (not workspace or workspace_name(row['path']) == workspace):
-                    groups.setdefault(row['hash'], []).append(row)
-            batches = [(copies,list(dict.fromkeys(t for r in copies for t in json.loads(r['hashtags']))),None)
-                       for copies in groups.values()]
-        source_docs = {r['id']:copies[0] for copies,_,_ in batches for r in copies} if sources else {}
-        docs = []
-        for copies,tags,score in batches:
-            result = dict(copies[0])
-            result['hashtags'] = tags
-            result['name'] = result['display_name'] or Path(result['path']).name
-            result['copies'] = [{'id': r['id'], 'path': r['path']} for r in copies]
-            result['copy_count'] = len(copies)
-            result['understanding'] = json.loads(understanding.get(result['hash'],'{}'))
-            details = result['understanding']
+        source_docs = {r['id']:doc for doc in docs for r in doc['copies']} if sources else {}
+        for result in docs:
+            result['name'] = result['display_name'] or result['path'].rsplit('/',1)[-1]
+            metadata = result.pop('_metadata')
+            details = result['understanding'] = json.loads(metadata) if metadata else {}
             if result['hash'] in pictures and details.get('type') in (None,'获奖证书','其他文件'):
                 from .file_understanding import DIMENSIONS
                 fields, edits, requested = pictures[result['hash']]
@@ -181,15 +200,13 @@ class OrganizationMixin:
             source = source_docs.get(sources.get(result['hash']))
             if source:
                 result['presentation_source'] = {'id':source['id'], 'name':source['display_name'] or Path(source['path']).name}
-            result['rank_score'] = score if score is not None else (result['pinned'] * 10000 + result['importance'] * 500
-                                    + math.log1p(result['access_count']) * 20
-                                    + (30 * math.exp(-(time.time()-result['last_access'])/(30*86400)) if result['last_access'] else 0))
-            docs.append(result)
-        return docs if engine else sorted(docs, key=lambda r: (r['rank_score'], r['updated']), reverse=True)
+        return docs, counts
 
-    def tag_scope(self, contents, wanted, mode='all'):
+    def tag_scope(self, contents, wanted, mode='all', *, edges=None):
         from .core import engine
-        edges = [(p.casefold(),c.casefold()) for p,c in self.tag_edges()]
+        if edges is None:
+            edges = self.tag_edges()
+        edges = [(p.casefold(),c.casefold()) for p,c in edges]
         tags = [[t.casefold() for t in doc['hashtags']] for doc in contents]
         if engine:
             return engine.tag_scope(tags, edges, wanted, mode=='all')
@@ -215,15 +232,21 @@ class OrganizationMixin:
             docs = self.documents(workspace=workspace) if workspace else self.documents()
         if assets is None:
             assets = self.material_library(include_text=False, workspace=workspace) if workspace else []
-        _,counts = self.tag_scope(docs+assets, set())
         with self.lock:
+            edges = self.tag_edges()
+            parents = {}
+            for parent,child in edges:
+                parents.setdefault(child.casefold(), []).append(parent)
+            _,counts = self.tag_scope(docs+assets, set(), edges=edges)
             visible = set(counts)
             if workspace:
-                for row in self.db.execute('SELECT name FROM workspace_tags WHERE workspace=?', (workspace,)):
-                    visible.update(tag.casefold() for tag in self.ancestors(row['name']))
-            labels = [{'name': r['name'], 'count': counts.get(r['name'].casefold(), 0), 'parents': self.parents_of(r['name'])} for r in self.db.execute('SELECT name FROM hashtag_catalog WHERE active=1 ORDER BY name COLLATE NOCASE')]
+                assigned = [r[0] for r in self.db.execute('SELECT name FROM workspace_tags WHERE workspace=?', (workspace,))]
+                if assigned:
+                    _, inherited = self.tag_scope([{'hashtags':assigned}], set(), edges=edges)
+                    visible.update(inherited)
+            labels = [{'name':name, 'count':counts.get(name.casefold(),0), 'parents':parents.get(name.casefold(),[])}
+                      for name, in self.db.execute('SELECT name FROM hashtag_catalog WHERE active=1 ORDER BY name COLLATE NOCASE')]
             raw = sum(doc['copy_count'] for doc in docs)
-        edges = self.tag_edges()
         if workspace:
             labels = [tag for tag in labels if tag['name'].casefold() in visible]
             edges = [(parent,child) for parent,child in edges if child.casefold() in visible and parent.casefold() in visible]

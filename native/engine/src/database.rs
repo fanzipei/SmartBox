@@ -35,6 +35,25 @@ fn error(e: rusqlite::Error) -> PyErr {
     PyRuntimeError::new_err(e.to_string())
 }
 
+pub(crate) fn owned_value(r: &rusqlite::Row<'_>, i: usize) -> rusqlite::Result<Value> {
+    let v = r.get_ref(i)?;
+    if matches!(v, ValueRef::Text(_)) {
+        v.as_str().map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(i, v.data_type(), Box::new(e))
+        })?;
+    }
+    Ok(Value::from(v))
+}
+pub(crate) fn py_value(py: Python<'_>, v: Value) -> Py<PyAny> {
+    match v {
+        Value::Null => py.None(),
+        Value::Integer(n) => n.into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Real(f) => f.into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Text(s) => s.into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Blob(b) => PyBytes::new(py, &b).into_any().unbind(),
+    }
+}
+
 #[pyclass(frozen)]
 pub struct Database {
     db: Mutex<Option<Connection>>,
@@ -100,20 +119,57 @@ impl Database {
             while let Some(row) = rows.next()? {
                 let key: String = row.get(0)?;
                 let raw: String = row.get(1)?;
-                let value: serde_json::Value = serde_json::from_str(&raw)
-                    .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                let value: serde_json::Value =
+                    serde_json::from_str(&raw).map_err(|_| rusqlite::Error::InvalidQuery)?;
                 match key.as_str() {
                     "api_key" | "myllm_api_key" => {
-                        let name = if key=="api_key" {"has_api_key"} else {"has_myllm_key"};
-                        data.insert(name.into(), value.as_str().is_some_and(|s|!s.is_empty()).into());
+                        let name = if key == "api_key" {
+                            "has_api_key"
+                        } else {
+                            "has_myllm_key"
+                        };
+                        data.insert(
+                            name.into(),
+                            value.as_str().is_some_and(|s| !s.is_empty()).into(),
+                        );
                     }
-                    "vault" | "base_url" | "model" | "ai_enabled" | "auto_organize" |
-                    "image_filter_mode" | "myllm_enabled" | "myllm_base_url" |
-                    "myllm_model" | "myllm_visual_model" | "documents_intake" => {data.insert(key,value);}
+                    "vault" | "base_url" | "model" | "ai_enabled" | "auto_organize"
+                    | "image_filter_mode" | "myllm_enabled" | "myllm_base_url" | "myllm_model"
+                    | "myllm_visual_model" | "documents_intake" => {
+                        data.insert(key, value);
+                    }
                     _ => {}
                 }
             }
             Ok(serde_json::Value::Object(data).to_string())
+        })
+    }
+    fn file_progress(&self, py: Python<'_>) -> PyResult<crate::library::Progress> {
+        self.access(py, |db| crate::library::progress(db))
+    }
+    fn file_snapshot(
+        &self,
+        py: Python<'_>,
+        workspace: String,
+        now: f64,
+        include_text: bool,
+    ) -> PyResult<(Vec<Py<pyo3::types::PyDict>>, crate::library::Progress)> {
+        let (snapshot, counts) = self.access(py, move |db| {
+            crate::library::snapshot(db, &workspace, now, include_text)
+        })?;
+        Ok((snapshot.into_rows(py)?, counts))
+    }
+    fn file_details(
+        &self,
+        py: Python<'_>,
+        workspace: String,
+        now: f64,
+        ai: bool,
+        reading: String,
+        analyzing: String,
+    ) -> PyResult<Vec<crate::library::FileStatus>> {
+        self.access(py, move |db| {
+            crate::library::details(db, &workspace, now, ai, &reading, &analyzing)
         })
     }
     fn execute(&self, py: Python<'_>, sql: String, bindings: Params) -> PyResult<ResultSet> {
@@ -138,13 +194,7 @@ impl Database {
             while let Some(r) = cursor.next()? {
                 let mut row = Vec::with_capacity(cols);
                 for i in 0..cols {
-                    let v = r.get_ref(i)?;
-                    if matches!(v, ValueRef::Text(_)) {
-                        v.as_str().map_err(|e| {
-                            rusqlite::Error::FromSqlConversionFailure(i, v.data_type(), Box::new(e))
-                        })?;
-                    }
-                    row.push(Value::from(v));
+                    row.push(owned_value(r, i)?);
                 }
                 rows.push(row);
             }
@@ -157,13 +207,7 @@ impl Database {
         })?;
         let mut result = Vec::with_capacity(rows.len());
         for row in rows {
-            let items = row.into_iter().map(|v| match v {
-                Value::Null => py.None(),
-                Value::Integer(n) => n.into_pyobject(py).unwrap().into_any().unbind(),
-                Value::Real(f) => f.into_pyobject(py).unwrap().into_any().unbind(),
-                Value::Text(s) => s.into_pyobject(py).unwrap().into_any().unbind(),
-                Value::Blob(b) => PyBytes::new(py, &b).into_any().unbind(),
-            });
+            let items = row.into_iter().map(|v| py_value(py, v));
             result.push(PyTuple::new(py, items)?.unbind());
         }
         Ok((names, result, count, id))

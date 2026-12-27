@@ -2,7 +2,7 @@ Unicode True
 !include MUI2.nsh
 !include LogicLib.nsh
 Name "SmartBox"
-OutFile "..\dist\SmartBox-Setup-1.0.1-x64.exe"
+OutFile "..\dist\SmartBox-Setup-1.1.0-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\SmartBoxNative"
 RequestExecutionLevel user
 SetCompressor zlib
@@ -33,11 +33,11 @@ Section
   !insertmacro idle
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File /r "..\build\rust-package\*"
+  File /r "..\build\native-package\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "SmartBox"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\SmartBox.exe,0"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0.1"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   CreateShortCut "$DESKTOP\SmartBox.lnk" "$INSTDIR\SmartBox.exe"
   CreateShortCut "$SMPROGRAMS\SmartBox.lnk" "$INSTDIR\SmartBox.exe"

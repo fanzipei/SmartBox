@@ -421,7 +421,6 @@ fn run() -> Result<()> {
     }
     let mut serial = 0;
     let mut issue = false;
-    #[cfg(unix)]
     let smoke = std::env::var_os("SMARTBOX_SMOKE").is_some()
         && std::env::var_os("SMARTBOX_DATA_DIR").is_some();
     event_loop.run(move |event, target, flow| {
@@ -499,7 +498,6 @@ fn run() -> Result<()> {
                 let method = req["method"].as_str().unwrap_or("").to_string();
                 let arg = req["arg"].clone();
                 let p = proxy.clone();
-                #[cfg(unix)]
                 if smoke && method=="smokeReady" {
                     let _=fs::write(home.join("ui-ready"),"OK");
                     let _=proxy.send_event(Ev::Exit);
@@ -569,7 +567,6 @@ fn run() -> Result<()> {
                 }
             }
             Event::MainEventsCleared => {
-                #[cfg(unix)]
                 if smoke {
                     if let Some(w)=&main{
                         let _=w.view.evaluate_script(r#"if(window.smartbox && window.markdownit && document.querySelector('dialog.vault-setup[open]')) window.ipc.postMessage(JSON.stringify({method:"smokeReady"}))"#);

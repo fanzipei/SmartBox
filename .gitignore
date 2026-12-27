@@ -13,4 +13,6 @@ native/target/
 !native/worker.spec
 
 native/engine/target/
+native/service/target/
+native/parser/target/
 desktop/menubar.rgba

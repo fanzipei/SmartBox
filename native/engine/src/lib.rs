@@ -169,6 +169,9 @@ fn diff(py: Python<'_>, root: PathBuf, database: PathBuf) -> PyResult<Plan> {
     })
 }
 
+type Field = (String, u32, u32, usize);
+type SearchFile = (String, String, Vec<String>);
+
 #[pyclass(frozen)]
 struct Matcher {
     patterns: Vec<String>,
@@ -223,7 +226,7 @@ impl Matcher {
     fn score(
         &self,
         py: Python<'_>,
-        mut fields: Vec<(String, u32, u32, usize)>,
+        mut fields: Vec<Field>,
         source: Option<(usize, String, String)>,
     ) -> PyResult<(u64, usize, String)> {
         py.detach(move || {
@@ -241,75 +244,120 @@ impl Matcher {
                     .query_row([id, hash], |r| r.get(0))
                     .map_err(|_| PyOSError::new_err("索引已变化，请重新搜索"))?;
             }
-            let mut best = (0, 0);
-            let (mut total, mut field, mut pos) = (0, 0, 0);
-            let mut found = vec![None; self.patterns.len()];
-            for (i, (value, weight, hits, offset)) in fields.iter().enumerate() {
-                let (weight, hits, offset) = (*weight, *hits, *offset);
-                if value.is_empty() {
-                    continue;
+            Ok(self.score_fields(&fields))
+        })
+    }
+
+    // One read transaction per search. Never retain the bodies of previous files.
+    fn rank_files(
+        &self,
+        py: Python<'_>,
+        files: Vec<SearchFile>,
+        weights: Vec<u32>,
+        body: usize,
+    ) -> PyResult<Vec<(usize, usize, String)>> {
+        py.detach(move || {
+            let db = self
+                .db
+                .as_ref()
+                .ok_or_else(|| PyValueError::new_err("未指定索引"))?
+                .lock()
+                .map_err(|_| PyOSError::new_err("索引暂时不可用"))?;
+            let mut q = db
+                .prepare_cached("SELECT text FROM files WHERE id=?1 AND hash=?2 AND deleted=0")
+                .map_err(|e| PyOSError::new_err(e.to_string()))?;
+            let mut hits = Vec::new();
+            let mut fields = Vec::with_capacity(weights.len());
+            for (i, (id, hash, values)) in files.into_iter().enumerate() {
+                if values.len() != weights.len() || body >= weights.len() {
+                    return Err(PyValueError::new_err("无效搜索字段"));
                 }
-                // Unicode lowercase can expand dotted I and map the Kelvin sign to ASCII.
-                let lower =
-                    if !self.ascii || value.contains('İ') || (!self.literal && value.contains('K'))
-                    {
-                        std::borrow::Cow::Owned(value.to_lowercase())
-                    } else {
-                        std::borrow::Cow::Borrowed(value.as_str())
-                    };
-                found.fill(None);
-                if self.literal && self.patterns.len() <= 4 {
-                    for (j, pat) in self.patterns.iter().enumerate() {
-                        found[j] = lower.find(pat);
-                    }
+                fields.extend(values.into_iter().zip(&weights).map(|(v, &w)| (v, w, 0, 0)));
+                fields[body].0 = q
+                    .query_row([id, hash], |r| r.get(0))
+                    .map_err(|_| PyOSError::new_err("索引已变化，请重新搜索"))?;
+                let (total, field, excerpt) = self.score_fields(&fields);
+                if total > 0 {
+                    hits.push((total, i, field, excerpt));
+                }
+                fields.clear();
+            }
+            // Stable sort preserves the library order for ties.
+            hits.sort_by_key(|h| std::cmp::Reverse(h.0));
+            Ok(hits.into_iter().map(|(_, i, f, e)| (i, f, e)).collect())
+        })
+    }
+}
+
+impl Matcher {
+    fn score_fields(&self, fields: &[Field]) -> (u64, usize, String) {
+        let mut best = (0, 0);
+        let (mut total, mut field, mut pos) = (0, 0, 0);
+        let mut found = vec![None; self.patterns.len()];
+        for (i, (value, weight, hits, offset)) in fields.iter().enumerate() {
+            let (weight, hits, offset) = (*weight, *hits, *offset);
+            if value.is_empty() {
+                continue;
+            }
+            // Unicode lowercase can expand dotted I and map the Kelvin sign to ASCII.
+            let lower =
+                if !self.ascii || value.contains('İ') || (!self.literal && value.contains('K')) {
+                    std::borrow::Cow::Owned(value.to_lowercase())
                 } else {
-                    let mut left = found.len();
-                    for m in self.machine.find_overlapping_iter(lower.as_bytes()) {
-                        let slot = &mut found[m.pattern().as_usize()];
-                        if slot.is_none() {
-                            *slot = Some(m.start());
-                            left -= 1;
-                            if left == 0 {
-                                break;
-                            }
+                    std::borrow::Cow::Borrowed(value.as_str())
+                };
+            found.fill(None);
+            if self.literal && self.patterns.len() <= 4 {
+                for (j, pat) in self.patterns.iter().enumerate() {
+                    found[j] = lower.find(pat);
+                }
+            } else {
+                let mut left = found.len();
+                for m in self.machine.find_overlapping_iter(lower.as_bytes()) {
+                    let slot = &mut found[m.pattern().as_usize()];
+                    if slot.is_none() {
+                        *slot = Some(m.start());
+                        left -= 1;
+                        if left == 0 {
+                            break;
                         }
                     }
-                }
-                let mut points = 6 * u64::from(hits);
-                let mut winner = (0, 0);
-                for (entry, &priority) in found.iter().zip(&self.points) {
-                    if let Some(at) = entry {
-                        points += u64::from(priority);
-                        if priority > winner.0 {
-                            winner = (priority, *at);
-                        }
-                    }
-                }
-                let score = points * u64::from(weight);
-                total += score;
-                if (hits, score) > best {
-                    best = (hits, score);
-                    field = i;
-                    pos = if hits > 0 {
-                        offset
-                    } else {
-                        lower[..winner.1].chars().count()
-                    };
                 }
             }
-            let excerpt = if total == 0 {
-                String::new()
-            } else {
-                let start = pos.saturating_sub(45);
-                fields[field]
-                    .0
-                    .chars()
-                    .skip(start)
-                    .take(pos - start + 115)
-                    .collect()
-            };
-            Ok((total, field, excerpt))
-        })
+            let mut points = 6 * u64::from(hits);
+            let mut winner = (0, 0);
+            for (entry, &priority) in found.iter().zip(&self.points) {
+                if let Some(at) = entry {
+                    points += u64::from(priority);
+                    if priority > winner.0 {
+                        winner = (priority, *at);
+                    }
+                }
+            }
+            let score = points * u64::from(weight);
+            total += score;
+            if (hits, score) > best {
+                best = (hits, score);
+                field = i;
+                pos = if hits > 0 {
+                    offset
+                } else {
+                    lower[..winner.1].chars().count()
+                };
+            }
+        }
+        let excerpt = if total == 0 {
+            String::new()
+        } else {
+            let start = pos.saturating_sub(45);
+            fields[field]
+                .0
+                .chars()
+                .skip(start)
+                .take(pos - start + 115)
+                .collect()
+        };
+        (total, field, excerpt)
     }
 }
 
@@ -317,7 +365,6 @@ impl Matcher {
 fn smartbox_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(diff, module)?)?;
     module.add_function(wrap_pyfunction!(digest, module)?)?;
-    module.add_function(wrap_pyfunction!(library::library, module)?)?;
     module.add_function(wrap_pyfunction!(library::tag_scope, module)?)?;
     module.add_function(wrap_pyfunction!(operations::endpoint, module)?)?;
     module.add_function(wrap_pyfunction!(operations::chat, module)?)?;

@@ -104,12 +104,12 @@ def make_handler(store, intake=None, desktop_key=None):
                         with store.lock:
                             assets = [] if store.file_library_only else store.material_library(include_text=False,**scope)
                             filtered = [] if store.file_library_only else store.material_library(include_text=False,filtered=True,**scope)
-                            docs = store.documents(**scope)
+                            docs, progress = store.documents_with_progress(**scope)
                             snapshot = {'files':docs, 'assets':assets, 'filtered_assets':filtered,
                                         'workspace':current.name, 'search_history':store.recent_file_searches(current.name), 'workspaces':[item.public() for item in workspaces.values()],
                                         **store.catalog(docs=docs,assets=assets+filtered,**scope),
                                         'events':store.recent_events(**scope), 'feedback':store.recent_feedback(**scope), 'last_scan':store.last_scan,
-                                        'scan_error':store.scan_error, 'processing':store.processing()}
+                                        'scan_error':store.scan_error, 'processing':progress}
                         return self.json_response(snapshot)
                     if url.path == '/api/workspace':
                         if not self.local():

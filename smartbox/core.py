@@ -297,11 +297,19 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
         with self.lock:
             self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 
-    def processing(self):
-        docs = self.documents()
-        counts = {key: sum(d['parse_state'] == key for d in docs) for key in ('pending', 'ready', 'error', 'metadata')}
-        ai_pending = sum(d['parse_state'] == 'ready' and d['state'] == 'pending' for d in docs)
-        asset_pending = 0 if self.file_library_only else sum(d['asset_state']=='pending' and Path(d['path']).suffix.lower() in MATERIAL_FORMATS for d in docs)
+    def processing(self, counts=None):
+        native = getattr(self.db, 'native', None)
+        if self.file_library_only and engine and hasattr(native, 'file_progress'):
+            if counts is None:
+                with self.lock:
+                    counts = native.file_progress()
+            ai_pending = counts['ai_pending']
+            asset_pending = 0
+        else:
+            docs = self.documents()
+            counts = {key: sum(d['parse_state'] == key for d in docs) for key in ('pending', 'ready', 'error', 'metadata')}
+            ai_pending = sum(d['parse_state'] == 'ready' and d['state'] == 'pending' for d in docs)
+            asset_pending = 0 if self.file_library_only else sum(d['asset_state']=='pending' and Path(d['path']).suffix.lower() in MATERIAL_FORMATS for d in docs)
         with self.lock:
             quality_pending = self.db.execute("SELECT count(*) FROM materials m WHERE asset_kind='image' AND quality_state='pending' AND NOT EXISTS(SELECT 1 FROM material_choices c WHERE c.hash=m.hash) AND EXISTS(SELECT 1 FROM material_refs r JOIN files f ON f.id=r.file_id WHERE r.material_id=m.id AND f.deleted=0 AND f.hash=r.source_hash)").fetchone()[0]
         return {'scanning': self.scanning, 'discovered': self.discovered, 'reading': self.reading,
@@ -313,8 +321,13 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
     def processing_details(self, workspace=''):
         """Report the stages for each unique source file without reading or modifying it."""
         with self.lock:
-            docs = self.documents(workspace=workspace) if workspace else self.documents()
             ai_enabled = self.get('ai_enabled')
+            native = getattr(self.db, 'native', None)
+            if self.file_library_only and engine and hasattr(native, 'file_details'):
+                files = native.file_details(workspace, time.time(), bool(ai_enabled), self.reading, self.ai_running)
+                return {'files':files, 'scanning':self.scanning, 'scan_error':self.scan_error,
+                        'active_material':self.material_ai_running if not workspace else '', 'workspace':workspace}
+            docs = self.documents(workspace=workspace) if workspace else self.documents()
             image_mode = self.get('image_filter_mode')
             material_rows = self.db.execute('''
                 SELECT DISTINCT f.hash AS source_hash, m.id, m.name, m.asset_kind, m.ai_state, m.error
@@ -1345,6 +1358,30 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
         if index_path and not matcher:
             return retry_full()
 
+        labels = ('目录用途','名称','标签','文件字段','图注','图片文字','正文','摘要','路径','关键词')
+        weights = (1,12,9,8,16,12,4,3,2,2)
+
+        def field_values(row, caption='', ocr=''):
+            paths = ' '.join([row['path']] + [copy['path'] for copy in row['copies']])
+            structured = row.get('understanding',{})
+            field_text = ' '.join([structured.get('type',''), *(item['value'] for item in structured.get('fields',{}).values()),
+                                   structured.get('visual',{}).get('description','')])
+            folder_context=' '.join(dict.fromkeys(w.description+' '+' '.join(w.keywords)
+                for copy in row['copies'] if (w:=catalog.get(workspace_name(copy['path']))) and not w.error))
+            return (folder_context, row['name'], ' '.join(row['hashtags']), field_text, caption,
+                    ocr, row.get('text',''), row['summary'], paths, row['tags'])
+
+        if index_path and hasattr(matcher, 'rank_files'):
+            inputs = [(r['id'], r['hash'], field_values(r)) for r in rows]
+            try:
+                hits = matcher.rank_files(inputs, weights, labels.index('正文'))
+            except OSError:
+                # Drop the read transaction before retrying against the current index.
+                del inputs, matcher
+                return retry_full()
+            return [dict(rows[i], search_excerpt=labels[field]+' · '+' '.join(excerpt.split()))
+                    for i,field,excerpt in hits], '本地关键词检索'
+
         def rank(row):
             mid = row['id']
             caption = '\n'.join(captions.get(mid, []))
@@ -1362,16 +1399,7 @@ class Store(MaterialsMixin, OrganizationMixin, WorkflowMixin):
                 if (row['asset_kind'] != 'image' or paper and mid not in scholarly_assets
                         or not (image_evidence or local_visual or reviewed or WORKFLOW.search(own_description))):
                     return -1, row
-            paths = ' '.join([row['path']] + [copy['path'] for copy in row['copies']])
-            structured = row.get('understanding',{})
-            field_text = ' '.join([structured.get('type',''), *(item['value'] for item in structured.get('fields',{}).values()),
-                                   structured.get('visual',{}).get('description','')])
-            folder_context=' '.join(dict.fromkeys(w.description+' '+' '.join(w.keywords)
-                for copy in row['copies'] if (w:=catalog.get(workspace_name(copy['path']))) and not w.error))
-            fields = (('目录用途',folder_context,1),('名称', row['name'], 12), ('标签', ' '.join(row['hashtags']), 9), ('文件字段',field_text,8),
-                      ('图注', caption, 16), ('图片文字', ocr, 12),
-                      ('正文', row.get('text',''), 4), ('摘要', row['summary'], 3), ('路径', paths, 2),
-                      ('关键词', row['tags'], 2))
+            fields = tuple(zip(labels, field_values(row, caption, ocr), weights))
             total, evidence, strongest = 0, '', (0, 0)
             # Visual results require evidence about the individual figure. The
             # source title can supply its subject but not its visual type.

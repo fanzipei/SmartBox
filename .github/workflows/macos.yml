@@ -36,7 +36,8 @@ jobs:
           path: |
             ~/.cargo/registry
             native/target
-            native/engine/target
+            native/service/target
+            native/parser/target
           key: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-${{ github.sha }}
           restore-keys: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-
       - name: Set up stable Rust

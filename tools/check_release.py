@@ -6,10 +6,10 @@ from docx import Document
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1]
-worker = Path(sys.argv[1]) if len(sys.argv)>1 else root/'build/rust-package/worker'
+worker = Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'build/native-package/worker'
 suffix = '.exe' if os.name=='nt' else ''
 flags = getattr(subprocess,'CREATE_NO_WINDOW',0)
-sys.path[:0] = [str(root), str(worker/'_internal')]
+sys.path.insert(0, str(root))
 from smartbox.core import Store
 
 def check_connection_preview(api):
@@ -70,14 +70,17 @@ def run(folder):
     import zipfile
     with zipfile.ZipFile(vault/'07课件.pptx','w') as slides:
         slides.writestr('ppt/slides/slide1.xml','<p:sld xmlns:p="urn:x" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>SmartBox slides</a:t></a:r></a:p></p:sld>')
+    import av
+    with av.open(str(vault/'08演示.mp4'), 'w') as video:
+        track=video.add_stream('mpeg4',rate=2)
+        track.width,track.height=image.size
+        track.pix_fmt='yuv420p'
+        for packet in track.encode(av.VideoFrame.from_image(image)) + track.encode():
+            video.mux(packet)
     for p in vault.iterdir():
         os.utime(p,(time.time()-10,)*2)
-    visual=folder/'visual.json'
-    visual.write_text('{"text":"","locations":[]}',encoding='utf8')
-    result=folder/'result.json'
-    subprocess.run([worker/('smartbox-parser'+suffix),'--extract-file',picture,'--extract-output',result,'--visual',visual],
-                   check=True,timeout=45,cwd=folder,creationflags=flags)
-    assert json.loads(result.read_text(encoding='utf8'))['visual'][1].startswith('data:image/jpeg;base64,')
+    assert not (worker/'_internal').exists()
+    assert not any(p.suffix.lower() in {'.py', '.pyd', '.pyc'} or p.name.lower().startswith(('python3', 'libpython')) for p in worker.rglob('*'))
     key=secrets.token_hex(32)
     with subprocess.Popen([worker/('smartbox-service'+suffix),'--home',home,'--default-vault',vault,'--port','0'],
                           cwd=worker,env=dict(os.environ,SMARTBOX_DESKTOP_KEY=key,PYTHONIOENCODING='utf-8'),
@@ -95,7 +98,7 @@ def run(folder):
                 finally:
                     conn.close()
             check_connection_preview(api)
-            if sys.platform=='linux' and os.environ.get('SMARTBOX_TEST_KEYRING'):
+            if os.name=='nt' or (sys.platform=='linux' and os.environ.get('SMARTBOX_TEST_KEYRING')):
                 fake=secrets.token_hex(16)
                 api('settings',dict(model='offline',base_url='http://127.0.0.1:1/v1',api_key=fake,ai_enabled=False))
                 assert api('settings')['has_api_key']
@@ -103,8 +106,8 @@ def run(folder):
                     encrypted=json.loads(check.execute("SELECT value FROM settings WHERE key='api_key'").fetchone()[0])
                 check.close()
                 from smartbox.secrets import unseal
-                assert encrypted.startswith('linux:') and fake not in encrypted and unseal(encrypted)==fake
-                print('PASS Secret Service credential round trip')
+                assert encrypted.startswith('dpapi:' if os.name=='nt' else 'linux:') and fake not in encrypted and unseal(encrypted)==fake
+                print('PASS system credential round trip')
             api('runtime',dict(scan=True,watch=True))
             start=time.monotonic()
             while time.monotonic()-start<100:
@@ -112,7 +115,7 @@ def run(folder):
                 with sqlite3.connect((home/'index.sqlite3').as_uri()+'?mode=ro',uri=True) as db:
                     rows={path:(state,text,error) for path,state,text,error in db.execute('SELECT path,parse_state,text,error FROM files WHERE deleted=0')}
                 db.close()
-                if len(rows)==7 and not any(x[0] in ('reading','pending') for x in rows.values()):
+                if len(rows)==8 and not any(x[0] in ('reading','pending') for x in rows.values()):
                     break
                 time.sleep(.3)
             print('parse',rows,flush=True)
@@ -122,10 +125,26 @@ def run(folder):
             assert '2026' in rows['04扫描.png'][1]
             assert '2026' in rows['05扫描.pdf'][1]
             assert 'A2026' in rows['06工作簿.xlsx'][1]
+            with sqlite3.connect((home/'index.sqlite3').as_uri()+'?mode=ro',uri=True) as reader:
+                text,raw=reader.execute("SELECT text,source_spans FROM files WHERE path='06工作簿.xlsx'").fetchone()
+            reader.close()
+            assert any('第 1 行' in s['label'] and 'A2026' in text[s['start']:s['end']] for s in json.loads(raw))
             assert 'slides' in rows['07课件.pptx'][1]
+            assert '2026' in rows['08演示.mp4'][1]
+            assert 'ocr_frame' not in json.dumps(api('state'))
             for _ in range(25):
-                assert len(api('state')['files'])==7
-            print('PASS isolated parser, OCR, recovery and 25 state requests')
+                assert len(api('state')['files'])==8
+            pdf=next(r for r in api('state')['files'] if r['path']=='05扫描.pdf')
+            proof=api('workflows',dict(action='proof',file=pdf['id'],page='第 1 页',field='编号',value='2026'))
+            assert proof['image'] and '2026' in proof['text']
+            print('PASS PDF evidence preview and OCR text')
+            details = api('processing')['files']
+            assert len(details)==8
+            assert next(d for d in details if d['path']=='01损坏.docx')['retryable']
+            matches = api('search', dict(query='指针', semantic=False))['files']
+            assert any(r['path']=='02测试.docx' and '指针' in r['search_excerpt'] for r in matches)
+            assert all(not {'text','source_spans','_metadata'}.intersection(r) for r in matches)
+            print('PASS isolated parser, OCR, recovery, 25 state requests, progress and search')
         finally:
             child.terminate()
             child.wait(timeout=10)

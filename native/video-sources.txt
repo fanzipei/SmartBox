@@ -1,0 +1,20 @@
+SmartBox video reader for Windows
+
+smartbox-video.exe is a standalone build of unmodified FFmpeg 9.1.
+Copyright (c) 2000-2026 the FFmpeg developers. LGPL 2.1 or later.
+The binary has no network support. See FFmpeg-LGPL.txt and build-video.sh.
+Source https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+SHA256 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+
+Includes dav1d 1.5.2 (VideoLAN, Two Orioles and contributors).
+Sources https://code.videolan.org/videolan/dav1d/-/tags/1.5.2
+Windows build https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-dav1d-1.5.2-1-any.pkg.tar.zst
+See dav1d-COPYING.txt and dav1d-PATENTS.txt.
+
+zlib (c) Jean-loup Gailly and Mark Adler, https://zlib.net/
+This software is provided 'as-is', without any express or implied warranty.
+In no event will the authors be held liable for any damages arising from the use of this software.
+Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+1. The origin of this software must not be misrepresented. You must not claim that you wrote the original software.
+2. Altered source versions must be plainly marked as such and must not be misrepresented as the original software.
+3. This notice may not be removed or altered from any source distribution.

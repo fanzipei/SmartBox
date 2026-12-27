@@ -19,14 +19,15 @@ jobs:
       - name: Install build and test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev libssl-dev xvfb xauth dbus-x11 fonts-dejavu-core gnome-keyring libsecret-tools tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng desktop-file-utils
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev libssl-dev libdbus-1-dev xvfb xauth dbus-x11 fonts-dejavu-core gnome-keyring libsecret-tools tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng desktop-file-utils
           rustup default stable
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             native/target
-            native/engine/target
+            native/service/target
+            native/parser/target
           key: ubuntu-24-${{ hashFiles('native/**/Cargo.lock') }}-${{ github.sha }}
           restore-keys: ubuntu-24-${{ hashFiles('native/**/Cargo.lock') }}-
       - name: Build Ubuntu 24.04 amd64 package
