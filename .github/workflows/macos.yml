@@ -39,7 +39,9 @@ jobs:
             native/service/target
             native/parser/target
           key: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-
+          restore-keys: |
+            mac-${{ runner.arch }}-${{ hashFiles('native/**/Cargo.lock') }}-
+            mac-${{ runner.arch }}-
       - name: Set up stable Rust
         run: |
           rustup default stable

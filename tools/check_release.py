@@ -21,6 +21,12 @@ def check_connection_preview(api):
         def log_message(self, *_):
             pass
 
+        def do_GET(self):
+            seen.append((self.path, self.headers.get('Authorization')))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"data":[{"id":"alpha"},{"id":"beta"},{"id":"alpha"},{"id":""}]}')
+
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             seen.append((self.path, body['model'], self.headers.get('Authorization')))
@@ -36,6 +42,9 @@ def check_connection_preview(api):
             for small, name in [(True,'mini'), (False,'large')]:
                 url = f'http://127.0.0.1:{service.server_port}/{name}/v1'
                 draft = dict(base_url=url, model=name, api_key='test-only')
+                lookup = dict(base_url=url, api_key='test-only')
+                assert api('list-models', dict(small=small,draft=lookup)) == {'models':['alpha','beta']}
+                assert seen.pop() == (f'/{name}/v1/models', 'Bearer test-only')
                 result = api('test-ai', dict(small=small, draft=draft))
                 assert result['base_url']==url and result['model']==name
                 assert 'test-only' not in json.dumps(result)

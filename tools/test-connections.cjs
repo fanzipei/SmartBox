@@ -16,7 +16,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/connections.js'),'ut
 
 const field = (value, saved = value) => ({value,defaultValue:saved,reportValidity:()=>true});
 const status = {dataset:{}};
-const provider = {querySelector: sel => sel==='.test-result' ? status : button};
+const provider = {classList:{contains:()=>button.dataset.action==='test-small'},querySelector: sel => sel==='.test-result' ? status : button};
 const elements = {
   base_url:field('https://large.invalid/v1'),model:field('large'),api_key:field('large-test'),
   key_action:{disabled:true},myllm_enabled:{defaultChecked:false},
@@ -44,5 +44,15 @@ const button = {form:{elements},dataset:{action:'test-small'},closest:()=>provid
   assert.deepEqual(sent.shift()[1],{small:false,draft:{
     base_url:'https://large.invalid/v1',model:'large',api_key:'large-test',
   }});
+  // Listing cannot depend on a model being configured already.
+  elements.model.value='';
+  elements.model.reportValidity=()=>false;
+  const listing=context.listProviderModels(button);
+  listeners.input({target:{type:'text',closest:()=>provider}});
+  await listing;
+  assert.equal(status.hidden,true);
+  assert.deepEqual(sent.shift(),['list-models',{small:false,draft:{
+    base_url:'https://large.invalid/v1',api_key:'large-test',
+  }}]);
   console.log('PASS draft form values, provider isolation and stale responses');
 })().catch(error=>{console.error(error);process.exitCode=1});

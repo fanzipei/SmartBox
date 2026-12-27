@@ -4,6 +4,7 @@
 
 ## [1.1.0](https://github.com/fanzipei/SmartBox/releases/tag/v1.1.0)
 
+- 输入接口地址和密钥即可获取模型列表。文本和视觉模型可以分别选择或手填。连接测试增加短暂故障重试和分项错误提示，Windows 支持读取系统代理。
 - Windows、macOS 和 Ubuntu 桌面版使用 Rust 服务和按文件启动的独立解析器。安装包不再携带 Python 运行环境。PDF、OCR 和视频处理仍使用原生库或系统组件。
 - 旧式 `.ppt` 和 `.pps` 可按页提取正文、文本框及表格文字，跳过母版和备注。加密课件暂不支持。
 - Windows 系统无法取帧时自动尝试内置 FFmpeg。合成测试的 8 种编码中，系统路径成功 5 种，新版成功 8 种，新增通过 FFV1、ProRes 和 WMV2。

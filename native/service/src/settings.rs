@@ -254,7 +254,13 @@ pub fn save(app: &App, db: &mut Db, d: &V, vault_only: bool) -> Result<()> {
 fn chat(p: (String, String, String), small: bool, content: V, tokens: u32) -> Result<String> {
     let (base, model, key) = p;
     let body = json!({"model":model,"messages":[{"role":"user","content":content}],"stream":false,"max_tokens":tokens,"temperature":0.1});
-    operations::chat(base, model, key, &serde_json::to_vec(&body)?, small)
+    operations::chat(base, model, key, &serde_json::to_vec(&body)?, small, false)
+}
+pub fn models(c: &V, d: &V) -> Result<V> {
+    let draft = &d["draft"];
+    ensure!(draft["base_url"].is_string(), "请填写接口地址");
+    let (base, _, key) = provider(c, draft, d["small"] == true, false)?;
+    Ok(json!({"models":operations::models(&base,&key)?}))
 }
 pub fn test(c: &V, d: &V) -> Result<V> {
     let small = d["small"] == true;
@@ -265,7 +271,8 @@ pub fn test(c: &V, d: &V) -> Result<V> {
     );
     let p = provider(c, draft, small, true)?;
     let res = json!({"base_url":p.0,"model":p.1,"ok":true});
-    chat(p, small, json!("Reply OK"), 128)?;
+    let body = json!({"model":p.1,"messages":[{"role":"user","content":"Reply only with OK."}],"stream":false,"max_tokens":256});
+    operations::chat(p.0, p.1, p.2, &serde_json::to_vec(&body)?, small, true)?;
     Ok(res)
 }
 pub fn ai(c: &V, content: V, large: bool) -> Result<String> {

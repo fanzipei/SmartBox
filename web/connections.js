@@ -26,13 +26,13 @@ function providerFields(s) {
       </select>
     </label>
     <p class="test-result" role="status" hidden></p>`;
-  const test=(action,caption)=>`<button type="button" class="model-test" data-action="${action}" title="测试当前填写的${caption}连接" aria-label="测试当前填写的${caption}连接">${settingsIcon('test')}测试连接</button>`;
+  const test=(action,caption)=>`<div class="model-actions"><button type="button" class="model-list" data-action="list-models">获取模型</button><button type="button" class="model-test" data-action="${action}" title="测试当前填写的${caption}连接" aria-label="测试当前填写的${caption}连接">${settingsIcon('test')}测试连接</button></div>`;
   return `<section class="panel connections-panel">
     <div class="settings-heading">
       <h2>${settingsIcon('models')}模型连接</h2>
       ${settingToggle('ai_enabled',s.ai_enabled,'启用 AI')}
     </div>
-    <p class="settings-tip">启用后，选取的文本和图片会发送到已配置的模型。测试连接使用当前填写的参数，不会自动保存。</p>
+    <p class="settings-tip">启用后，选取的文本和图片会发送到已配置的模型。填写地址和密钥后，点击「获取模型」选择型号。测试仅验证文本连接，不会自动保存。</p>
     <div class="providers">
       <div class="provider main-provider">
         <div class="settings-heading"><h3>大模型 API <small>必填</small></h3></div>
@@ -132,6 +132,10 @@ document.addEventListener('input', event => {
   const provider = event.target.closest('.provider');
   if (!provider) return;
   if (['url','password'].includes(event.target.type)) updateKeyChoice(provider);
+  if (['url','password'].includes(event.target.type) || event.target.name?.endsWith('key_action')) {
+    provider.querySelectorAll('input[type=hidden]').forEach(resetModelPicker);
+    provider.querySelector('.model-list').disabled = false;
+  }
   const status = provider.querySelector('.test-result');
   status.textContent = '';
   status.hidden = true;
@@ -140,18 +144,85 @@ document.addEventListener('input', event => {
   provider.querySelector('.model-test').disabled = false;
 });
 
-async function testProviderConnection(button) {
+function providerDraft(button, listing) {
   const provider = button.closest('.provider');
-  const small = button.dataset.action === 'test-small';
+  const small = provider.classList.contains('small-provider');
   const prefix = small ? 'myllm_' : '';
   const fields = button.form.elements;
   const draft = {};
-  for (const name of ['base_url','model','api_key','key_action']) {
+  const names = listing ? ['base_url','api_key','key_action'] : ['base_url','api_key','key_action','model'];
+  for (const name of names) {
     const input = fields[prefix + name];
     if (input.disabled) continue;
+    if (name === 'model' && input.type === 'hidden' && !input.parentElement.querySelector('select').reportValidity()) return;
     if (!input.reportValidity()) return;
     if (name !== 'api_key' || input.value.trim()) draft[name] = input.value.trim();
   }
+  return {provider,small,prefix,fields,draft};
+}
+
+function resetModelPicker(input) {
+  input.parentElement.querySelector('select')?.remove();
+  const value = input.value;
+  input.type = 'text';
+  if (input.dataset.savedModel !== undefined) input.defaultValue = input.dataset.savedModel;
+  input.value = value;
+}
+
+function showModelPicker(input, models) {
+  resetModelPicker(input);
+  const select = document.createElement('select');
+  select.className = 'model-options';
+  select.required = input.required;
+  select.add(new Option(input.required ? '选择模型…' : '使用大模型识图', ''));
+  const current = input.value.trim();
+  if (current && !models.includes(current)) select.add(new Option(current+'（未列出）',current));
+  for (const id of models) select.add(new Option(id,id));
+  const manual = new Option('手动输入…','');
+  select.add(manual);
+  select.value = current;
+  select.onchange = () => {
+    if (select.selectedOptions[0] === manual) {
+      resetModelPicker(input);
+      input.focus();
+      input.select();
+    } else {
+      input.value = select.value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  };
+  input.dataset.savedModel = input.defaultValue;
+  input.type = 'hidden';
+  input.after(select);
+}
+
+async function listProviderModels(button) {
+  const values = providerDraft(button,true);
+  if (!values) return;
+  const {provider,small,prefix,fields,draft} = values;
+  const status = provider.querySelector('.test-result');
+  const request = provider.testRequest = {};
+  status.hidden = false;
+  status.dataset.state = 'busy';
+  status.textContent = '正在获取可用模型…';
+  try {
+    const {models} = await api('list-models',{small,draft});
+    if (provider.testRequest !== request) return;
+    showModelPicker(fields[prefix+'model'],models);
+    if (small) showModelPicker(fields.myllm_visual_model,models);
+    status.dataset.state = 'success';
+    status.textContent = '已获取 '+models.length+' 个模型。'+(small?'请选择文本模型，视觉模型请选支持图片的型号。':'请选择模型后测试连接。');
+  } catch(e) {
+    if (provider.testRequest !== request) return;
+    status.dataset.state = 'error';
+    status.textContent = '获取失败 · '+e.message;
+  }
+}
+
+async function testProviderConnection(button) {
+  const values = providerDraft(button,false);
+  if (!values) return;
+  const {provider,small,prefix,fields,draft} = values;
   const status = provider.querySelector('.test-result');
   const request = provider.testRequest = {};
   status.hidden = false;
@@ -162,10 +233,10 @@ async function testProviderConnection(button) {
     if (provider.testRequest !== request) return;
     const dirty = ['model','base_url','api_key','key_action'].some(name=>{
       const input = fields[prefix+name];
-      return !input.disabled && input.value !== (input.defaultValue || '');
+      return !input.disabled && input.value !== (input.dataset?.savedModel ?? input.defaultValue ?? '');
     }) || (small && !fields.myllm_enabled.defaultChecked);
     status.dataset.state = 'success';
-    status.textContent = '连接成功 · ' + result.model + ' · ' + result.base_url + (dirty ? '（尚未保存）' : '');
+    status.textContent = '文本连接成功 · ' + result.model + ' · ' + result.base_url + (dirty ? '（尚未保存）' : '');
   } catch (e) {
     if (provider.testRequest !== request) return;
     status.dataset.state = 'error';

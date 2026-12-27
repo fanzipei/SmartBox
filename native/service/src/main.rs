@@ -283,6 +283,7 @@ impl App {
                 self.notify();
                 json!({"ok":true})
             }
+            (false, "list-models") => settings::models(&cfg, &obj)?,
             (false, "test-ai") => settings::test(&cfg, &obj)?,
             (false, "runtime") => {
                 if obj["scan"] == true {
