@@ -4,6 +4,63 @@ use regex::Regex;
 #[path = "windows.rs"]
 mod platform;
 
+#[cfg(target_os = "macos")]
+mod mac_video {
+    use super::*;
+    use std::process::{Command, Stdio};
+
+    pub fn frame(path: &Path) -> Result<DynamicImage> {
+        let exe = std::env::current_exe()?.with_file_name("smartbox-video");
+        for time in ["1.5", "0"] {
+            let output = Command::new(&exe)
+                .args([
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-max_alloc",
+                    "134217728",
+                    "-threads",
+                    "2",
+                    "-protocol_whitelist",
+                    "fd",
+                    "-ss",
+                    time,
+                    "-i",
+                    "fd:",
+                    "-map",
+                    "0:V:0",
+                    "-an",
+                    "-sn",
+                    "-dn",
+                    "-frames:v",
+                    "1",
+                    "-filter_threads",
+                    "1",
+                    "-vf",
+                    "scale=w='min(iw,1800)':h='min(ih,1800)':force_original_aspect_ratio=decrease",
+                    "-threads",
+                    "1",
+                    "-c:v",
+                    "bmp",
+                    "-pix_fmt",
+                    "bgr24",
+                    "-f",
+                    "image2pipe",
+                    "pipe:1",
+                ])
+                .stdin(Stdio::from(fs::File::open(path)?))
+                .stderr(Stdio::null())
+                .output()?;
+            if output.status.success() && !output.stdout.is_empty() {
+                let image = decode(std::io::Cursor::new(output.stdout))?;
+                ensure!(image.width().max(image.height()) <= 1800, "视频帧尺寸异常");
+                return Ok(image);
+            }
+        }
+        bail!("内置解码器无法读取视频")
+    }
+}
+
 #[cfg(not(windows))]
 mod platform {
     use super::*;
@@ -124,7 +181,13 @@ pub fn read(path: &Path, video: bool) -> Result<Value> {
                 }
             }
         };
-        #[cfg(not(windows))]
+        // AVFoundation can yield a blank frame on very short MPEG-4 clips.
+        #[cfg(target_os = "macos")]
+        let (frame, source) = match mac_video::frame(path) {
+            Ok(frame) => (frame, "bundled"),
+            Err(_) => (platform::frame(path)?, "system"),
+        };
+        #[cfg(target_os = "linux")]
         let (frame, source) = (platform::frame(path)?, "system");
         (paper(frame, 1800, 1800), "视频片段", source)
     } else {

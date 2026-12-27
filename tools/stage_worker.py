@@ -24,6 +24,12 @@ if os.name == 'nt':
     files['video-licenses/build-video.ps1'] = root / 'native/build-video.ps1'
     files['video-licenses/build-video.sh'] = root / 'native/build-video.sh'
     files['video-licenses/SOURCES.txt'] = root / 'native/video-sources.txt'
+if sys.platform == 'darwin':
+    ff = root / 'build/ffmpeg-9.1'
+    files['smartbox-video'] = ff / 'ffmpeg'
+    files['video-licenses/FFmpeg-LGPL.txt'] = ff / 'COPYING.LGPLv2.1'
+    files['video-licenses/build-video-macos.sh'] = root / 'native/build-video-macos.sh'
+    files['video-licenses/SOURCES.txt'] = root / 'native/macos/video-sources.txt'
 files[lib] = Path(dist.locate_file('pypdfium2_raw/' + lib))
 for item in dist.files or []:
     parts = item.parts

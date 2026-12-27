@@ -15,7 +15,9 @@ PY
 cargo build --locked --release --manifest-path native/Cargo.toml
 cargo build --locked --release --manifest-path native/service/Cargo.toml
 cargo build --locked --release --manifest-path native/parser/Cargo.toml
+bash native/build-video-macos.sh
 python -B tools/stage_worker.py
+codesign --force --sign - build/native-package/worker/smartbox-video
 codesign --force --sign - build/native-package/worker/smartbox-service
 codesign --force --sign - build/native-package/worker/smartbox-parser
 codesign --force --sign - build/native-package/worker/libpdfium.dylib
