@@ -28,7 +28,7 @@
 
 ### Windows x64 开发版对照
 
-用 `tools/bench_service.py` 依次启动本地构建的 Rust 独立服务和上一轮 Python 加 Rust 扩展的开发版。每个服务单独索引 4 个目录下的 600 个临时文本文件，去重后 500 个。关闭 AI，预热一次后取 20 次本机 HTTP 请求的中位数。
+用 [当时的基准脚本](https://github.com/fanzipei/SmartBox/blob/v1.1.0/tools/bench_service.py) 依次启动本地构建的 Rust 独立服务和上一轮 Python 加 Rust 扩展的开发版。每个服务单独索引 4 个目录下的 600 个临时文本文件，去重后 500 个。关闭 AI，预热一次后取 20 次本机 HTTP 请求的中位数。
 
 | 指标 | 上一轮开发版 | Rust 独立服务 |
 | --- | ---: | ---: |
