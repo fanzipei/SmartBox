@@ -1,20 +1,13 @@
 #!/bin/bash
-# Build on Ubuntu 24.04 amd64 with native/ubuntu/requirements.txt installed.
+# Build from the repository root with native tools and a stable Rust toolchain.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$(dpkg --print-architecture)" = amd64
 mkdir -p build dist
-python - <<'PY'
-from PIL import Image
-from pathlib import Path
-im=Image.open("web/smartbox.png").convert("RGBA")
-Path("desktop/menubar.rgba").write_bytes(im.resize((36,36),Image.Resampling.LANCZOS).tobytes())
-im.resize((256,256),Image.Resampling.LANCZOS).save('build/smartbox.png')
-PY
-cargo build --locked --release --manifest-path native/Cargo.toml
 cargo build --locked --release --manifest-path native/service/Cargo.toml
 cargo build --locked --release --manifest-path native/parser/Cargo.toml
-python -B tools/stage_worker.py
+cargo run --locked --release --manifest-path native/service/Cargo.toml --example stage
+cargo build --locked --release --manifest-path native/Cargo.toml
 
 stage=$(mktemp -d "$PWD/build/debian.XXXXXXXX")
 app="$stage/opt/smartbox"

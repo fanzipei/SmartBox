@@ -1,22 +1,15 @@
 #!/bin/bash
-# Run on a native Apple Silicon or Intel Mac with Python deps installed.
+# Build from the repository root with native tools and a stable Rust toolchain.
 set -euo pipefail
 set -x
 cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=14.0
 mkdir -p build dist
-python - <<'PY'
-from PIL import Image
-from pathlib import Path
-icon=Image.open("web/smartbox.png").convert("RGBA")
-Path("desktop/menubar.rgba").write_bytes(icon.resize((36,36),Image.Resampling.LANCZOS).tobytes())
-icon.save("build/SmartBox.icns",format="ICNS")
-PY
-cargo build --locked --release --manifest-path native/Cargo.toml
 cargo build --locked --release --manifest-path native/service/Cargo.toml
 cargo build --locked --release --manifest-path native/parser/Cargo.toml
 bash native/build-video-macos.sh
-python -B tools/stage_worker.py
+cargo run --locked --release --manifest-path native/service/Cargo.toml --example stage
+cargo build --locked --release --manifest-path native/Cargo.toml
 codesign --force --sign - build/native-package/worker/smartbox-video
 codesign --force --sign - build/native-package/worker/smartbox-service
 codesign --force --sign - build/native-package/worker/smartbox-parser
@@ -34,9 +27,8 @@ ln -s /Applications "$stage/Applications"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
-python -B tools/bench_service.py "$app/Contents/Resources/worker"
-python -B tools/check_release.py "$app/Contents/Resources/worker"
-python -B tools/test_mac_launch.py "$app"
+SMARTBOX_TEST_WORKER="$app/Contents/Resources/worker" SMARTBOX_TEST_APP="$app/Contents/MacOS/SmartBox" \
+  cargo test --release --locked --manifest-path native/service/Cargo.toml --test desktop packaged:: -- --ignored --test-threads=1 --nocapture
 file="SmartBox-1.1.0-macOS-$(uname -m).dmg"
 hdiutil create -ov -format UDZO -volname SmartBox -srcfolder "$stage" "dist/$file"
 hdiutil verify "dist/$file"

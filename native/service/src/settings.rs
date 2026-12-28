@@ -2,7 +2,7 @@ use super::*;
 pub fn init(db: &mut Db, root: &str) -> Result<()> {
     db.execute_batch("PRAGMA journal_mode=WAL;")?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    tx.execute_batch(include_str!("../../../smartbox/index.sql"))?;
+    tx.execute_batch(include_str!("index.sql"))?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS hashtag_catalog(name TEXT PRIMARY KEY COLLATE NOCASE,active INTEGER NOT NULL DEFAULT 1);
  CREATE TABLE IF NOT EXISTS hashtag_edges(parent TEXT COLLATE NOCASE,child TEXT COLLATE NOCASE,PRIMARY KEY(parent,child));
  CREATE TABLE IF NOT EXISTS hashtag_alias(source TEXT PRIMARY KEY COLLATE NOCASE,target TEXT NOT NULL);

@@ -50,11 +50,8 @@ fn asset(path: &str) -> Option<&'static [u8]> {
         "file-filters.js",
         "file-interactions.js",
         "file-previews.js",
-        "graph-ui.js",
         "export-ui.js",
-        "export-ui.css",
-        "materials-ui.js",
-        "materials-ui.css"
+        "export-ui.css"
     )
 }
 fn handle(mut socket: TcpStream, key: &str, handler: &App) -> io::Result<()> {

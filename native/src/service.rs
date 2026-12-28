@@ -144,7 +144,6 @@ fn start(home: &Path, docs: &Path) -> Result<Worker> {
     let mut child = command
         .current_dir(&dir)
         .env("SMARTBOX_DESKTOP_KEY", &key)
-        .env("PYTHONIOENCODING", "utf-8")
         .arg("--home")
         .arg(home)
         .arg("--default-vault")

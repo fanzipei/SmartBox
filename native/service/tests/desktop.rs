@@ -1,4 +1,5 @@
-//! Deliberately launch a copy with neither the parser nor the Python runtime.
+//! Local API regression tests. The default sandbox deliberately has no parser.
+mod packaged;
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use serde_json::{Value as V, json};
 use std::{
@@ -23,13 +24,31 @@ impl Drop for Sandbox {
 }
 impl Sandbox {
     fn start() -> Self {
+        Self::launch(None)
+    }
+    fn launch(worker: Option<PathBuf>) -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
         let root = tmp.path().join("Vault");
-        let path = tmp
-            .path()
-            .join(format!("test-helper{}", std::env::consts::EXE_SUFFIX));
-        fs::copy(env!("CARGO_BIN_EXE_smartbox-service"), &path).unwrap();
+        let path = if let Some(worker) = &worker {
+            // Simulate upgrading an old index before the extended columns exist.
+            fs::create_dir(&home).unwrap();
+            fs::create_dir(&root).unwrap();
+            let db = rusqlite::Connection::open(home.join("index.sqlite3")).unwrap();
+            db.execute_batch(include_str!("../src/index.sql")).unwrap();
+            db.execute(
+                "INSERT INTO settings VALUES('vault',?1)",
+                [json!(root).to_string()],
+            )
+            .unwrap();
+            worker.join(format!("smartbox-service{}", std::env::consts::EXE_SUFFIX))
+        } else {
+            let copy = tmp
+                .path()
+                .join(format!("test-helper{}", std::env::consts::EXE_SUFFIX));
+            fs::copy(env!("CARGO_BIN_EXE_smartbox-service"), &copy).unwrap();
+            copy
+        };
         let mut child = Command::new(path)
             .env("SMARTBOX_DESKTOP_KEY", KEY)
             .arg("--home")
@@ -54,9 +73,11 @@ impl Sandbox {
             root,
             _tmp: tmp,
         };
-        assert_eq!(s.get("state")["setup"], "first");
-        assert!(!s.root.exists());
-        s.api("vault", json!({"vault":s.root}));
+        if worker.is_none() {
+            assert_eq!(s.get("state")["setup"], "first");
+            assert!(!s.root.exists());
+            s.api("vault", json!({"vault":s.root}));
+        }
         assert_eq!(s.get("state")["setup"], "provider");
         s.api(
             "settings",

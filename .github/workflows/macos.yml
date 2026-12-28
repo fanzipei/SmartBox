@@ -27,9 +27,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
       - uses: actions/cache@v4
         continue-on-error: true
         with:
@@ -46,10 +43,6 @@ jobs:
         run: |
           rustup default stable
           rustc -V
-      - name: Install Python dependencies
-        timeout-minutes: 6
-        run: |
-          python -m pip install --retries 2 --only-binary=:all: -r native/macos/requirements.txt
       - name: Build, sign and test SmartBox
         run: bash native/package-macos.sh
       - name: Verify a copy installed from the disk image
@@ -65,7 +58,8 @@ jobs:
           hdiutil detach "$mount"
           trap - EXIT
           codesign --verify --deep --strict "$install_dir/SmartBox.app"
-          python -B tools/test_mac_launch.py "$install_dir/SmartBox.app"
+          SMARTBOX_TEST_APP="$install_dir/SmartBox.app/Contents/MacOS/SmartBox" \
+            cargo test --locked --release --manifest-path native/service/Cargo.toml --test desktop packaged::launch -- --ignored --exact
       - uses: actions/upload-artifact@v4
         with:
           name: SmartBox-${{ runner.arch }}

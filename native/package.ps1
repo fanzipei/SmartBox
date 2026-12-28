@@ -12,11 +12,11 @@ if(!$InstallerOnly){
     cargo build --locked --release --manifest-path native/Cargo.toml
     if($LASTEXITCODE){throw "Rust build failed"}
     cargo build --release --locked --manifest-path native/service/Cargo.toml
-    if($LASTEXITCODE){throw "Rust engine build failed"}
+    if($LASTEXITCODE){throw "Rust service build failed"}
     cargo build --release --locked --manifest-path native/parser/Cargo.toml
     if($LASTEXITCODE){throw "Rust parser build failed"}
     & "$PSScriptRoot/build-video.ps1"
-    & build/.venv/Scripts/python.exe -B tools/stage_worker.py
+    cargo run --release --locked --manifest-path native/service/Cargo.toml --example stage
     if($LASTEXITCODE){throw "Native staging failed"}
     Copy-Item native/target/release/smartbox-native.exe build/native-package/SmartBox.exe -Force
     Copy-Item desktop/smartbox.ico build/native-package -Force

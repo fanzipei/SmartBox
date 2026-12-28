@@ -1,6 +1,8 @@
 #!/bin/bash
 # Test an installed package on a disposable Ubuntu desktop session.
 set -euo pipefail
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
 export HOME="$(mktemp -d)"
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 export XDG_DATA_HOME="$HOME/.local/share"
@@ -8,9 +10,8 @@ export LIBGL_ALWAYS_SOFTWARE=1
 export SMARTBOX_TEST_KEYRING=1
 mkdir -p "$XDG_DATA_HOME"
 printf 'temporary-test-password' | gnome-keyring-daemon --unlock --components=secrets
-python -B tools/bench_service.py /opt/smartbox/worker
-python -B tools/check_release.py /opt/smartbox/worker
-python -B tools/test_mac_launch.py /usr/bin/smartbox
+SMARTBOX_TEST_APP=/usr/bin/smartbox SMARTBOX_TEST_WORKER=/opt/smartbox/worker \
+  cargo test --release --locked --manifest-path native/service/Cargo.toml --test desktop packaged:: -- --ignored --test-threads=1 --nocapture
 # Exercise single-instance activation and clean exit even without a tray host.
 export SMARTBOX_DATA_DIR="$HOME/smoke"
 mkdir -p "$SMARTBOX_DATA_DIR/Documents"
